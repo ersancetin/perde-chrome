@@ -60,7 +60,7 @@ const EXT_PROFILES = {
     dengeli: {
         label: 'Dengeli',
         short: 'önerilen',
-        hint: 'Dar profil + kişi adı, kurum, yer adı, adres, doğum yeri, sağlık/KVKK ' +
+        hint: 'Dar profildeki her şey, ayrıca kişi adı, kurum, yer adı, adres, doğum yeri, sağlık/KVKK ' +
               'verileri, dosya ve mahkeme bilgileri. KVKK açısından kimliklendirici ' +
               'sayılan her şey kapsamda.',
         exclude: EXT_LOW_SIGNAL.concat(EXT_WEAK_ATTRS),
@@ -68,7 +68,7 @@ const EXT_PROFILES = {
     tumu: {
         label: 'Tümü',
         short: '102 tür',
-        hint: 'Motorun bildiği 102 türün hepsi — URL, tarih, saat, tutar, meslek, yaş ' +
+        hint: 'Motorun bildiği 102 türün hepsi. URL, tarih, saat, tutar, meslek ve yaş ' +
               'dahil. En kapsamlı ama en çok yanlış alarm veren seçenek.',
         exclude: [],
     },
@@ -105,7 +105,7 @@ function extProtectionSummary(settings) {
     if (!s.enabled) return { level: 'off', text: 'Perde kapalı' };
     const paste = s.pasteMode !== 'off';
     const send = s.sendMode !== 'off';
-    if (!paste && !send) return { level: 'off', text: 'İki kapı da kapalı — hiçbir şey denetlenmiyor' };
+    if (!paste && !send) return { level: 'off', text: 'İki koruma da kapalı. Hiçbir şey denetlenmiyor' };
     if (paste && send) {
         return {
             level: 'full',
@@ -115,7 +115,7 @@ function extProtectionSummary(settings) {
         };
     }
     if (send) return { level: 'partial', text: 'Yalnızca gönderim korunuyor' };
-    return { level: 'partial', text: 'Yalnızca yapıştırma korunuyor — elle yazdığın veri denetlenmiyor' };
+    return { level: 'partial', text: 'Yalnızca yapıştırma korunuyor. Elle yazdığın veri denetlenmiyor' };
 }
 
 // ─── Koruma kapıları ─────────────────────────────────────────────────────────
@@ -133,7 +133,7 @@ function extProtectionSummary(settings) {
 const EXT_PASTE_MODES = {
     preview: { label: 'Önce sor', hint: 'Yapıştırma durur, ne maskeleneceğini görüp onaylarsın.' },
     silent: { label: 'Sessiz maskele', hint: 'Sormadan maskeler; köşede kısa bir bildirim ve "geri al" çıkar.' },
-    off: { label: 'Kapalı', hint: 'Yapıştırmaya karışılmaz. Gönderim kapısı açıksa yine son anda yakalanır.' },
+    off: { label: 'Kapalı', hint: 'Yapıştırmaya karışılmaz. Gönderim koruması açıksa yine son anda yakalanır.' },
 };
 
 const EXT_SEND_MODES = {
@@ -143,7 +143,7 @@ const EXT_SEND_MODES = {
     },
     auto: {
         label: 'Otomatik maskele',
-        hint: 'Sormadan maskeler ve gönderir. Hiç onay istemez — akıcı, ama gideni önceden görmezsin.',
+        hint: 'Sormadan maskeler ve gönderir. Hiç onay istemez. Akıcı ama gideni önceden görmezsin.',
     },
     off: {
         label: 'Kapalı',
@@ -154,9 +154,9 @@ const EXT_SEND_MODES = {
 const EXT_DEFAULT_SETTINGS = {
     enabled: true,
     profile: 'dengeli',
-    // Yapıştırma kapısı: 'preview' | 'silent' | 'off'
+    // Yapıştırma koruması: 'preview' | 'silent' | 'off'
     pasteMode: 'preview',
-    // Gönderim kapısı: 'preview' | 'auto' | 'off'  (asıl kapı bu)
+    // Gönderim koruması: 'preview' | 'auto' | 'off'  (en önemlisi bu)
     sendMode: 'preview',
     // 'token' → [KISI_1] (geri çevrilebilir), 'label' → <Kişi>, 'star' → ****
     style: 'token',

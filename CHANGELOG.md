@@ -1,5 +1,52 @@
 # Changelog
 
+## [0.3.2] — 2026-08-01
+
+### Düzeltildi: sağ tık menüsündeki iki komut çalışmıyordu
+"Bu alanı maskele" hiç çalışmıyordu. Sebep: **Chrome'da bir alana sağ tıklamak onu
+odaklamıyor.** Komut geldiğinde `document.activeElement` genelde `<body>` oluyor,
+dolayısıyla hedef alan bulunamıyor ve panel açılmıyordu. Artık sağ tıklanan öğe
+ayrı bir `contextmenu` dinleyicisiyle saklanıyor; hedef sırayla sağ tıklanan öğe,
+odaktaki öğe, sayfadaki tek yazma alanı olarak aranıyor.
+
+"Token'ları çöz" tarafında yol çalışıyordu ama geri bildirim yanıltıcıydı: seçimde
+hiç token yoksa "bu sitede kayıtlı token yok" diyordu. Artık üç durum ayrı ayrı
+söyleniyor (seçim yok / seçimde token yok / haritada kayıt yok) ve bildirimler
+gözden kaçmayacak kadar uzun kalıyor. Hedef bulunamadığında da artık sessiz
+kalmıyor.
+
+Her iki yol da tarayıcı testine eklendi: gerçek bağlam menüsü Playwright'tan
+tıklanamadığı için menünün gönderdiği mesajın aynısı gönderiliyor ve odak
+bilerek alandan alınıyor, yani hatanın oluştuğu koşul birebir taklit ediliyor.
+
+### Değişti: ayarlar artık panelin içinde
+`chrome.action.openPopup()` içerik betiğinden gelen bir mesajda kullanıcı
+etkileşimi taşımadığı için güvenilmez şekilde başarısız oluyordu; kullanıcı
+"Ayarlar"a basıyor ve hiçbir şey açılmıyordu. Bunu zorlamak yerine ayarları
+panelin içine aldık: gönderim, yapıştırma, kapsam ve maskeleme stili tek tıkla
+değiştirilebiliyor, sayfadan ayrılmak gerekmiyor ve stil değişikliği "gidecek
+metin" önizlemesine anında yansıyor. Değişiklik kalıcı kaydediliyor. Tam ayar
+sayfası bir bağlantıyla hâlâ erişilebilir.
+
+### Değişti: arayüz metinlerinde tire kullanılmıyor
+Kullanıcı isteği. Panel, popup, bildirimler ve araç ipuçlarındaki bütün uzun
+tireler kaldırıldı; cümleler nokta, iki nokta veya parantezle yeniden yazıldı.
+Bir birim testi bunu kalıcı kılıyor: kullanıcıya görünen dizelerde `—`, `–` veya
+boşluklu `-` bulursa testi düşürüyor (kod yorumları ve CSS hesapları hariç).
+
+"Asıl kapı" ifadesi de kaldırıldı. Anlaşılmayan bir jargondu; yerine "en önemli"
+etiketi kullanılıyor ve arayüzde "kapı" metaforu yerine "koruma" deniyor.
+
+### Düzeltildi: iki küçük arayüz hatası
+- Panel içi ayarlar açıkken toplu seçim satırı gizlenmiyordu: `hidden` özniteliği
+  sınıftaki `display: flex` kuralını yenemiyor. Açık bir `[hidden]` kuralı eklendi.
+- Gölge DOM'daki etiketlerde `text-transform: uppercase` kaldırıldı. Türkçe büyük
+  harf dönüşümü sayfanın `lang` özniteliğine bağlı olduğu için bazı sitelerde
+  "MASKELEME STİLİ" yerine "MASKELEME STILI" çıkıyordu. Etiketler artık istenen
+  biçimde doğrudan yazılıyor.
+
+Birim testleri 253 → **266**, tarayıcı testi 127 → **146**.
+
 ## [0.3.1] — 2026-08-01
 
 ### Eklendi — panelde "gidecek metin" önizlemesi

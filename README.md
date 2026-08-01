@@ -4,7 +4,7 @@ Yapay zeka sitelerine **yazdığın ve yapıştırdığın kişisel verileri, ta
 çıkmadan** maskeler. Tespit motoru [perde-web](https://github.com/ersancetin/perde-web)
 ile aynı; hiçbir şey sunucuya gitmez, ağ isteği yok.
 
-> **Durum:** çalışan prototip (v0.3.1). Chrome Web Store'a yüklenmedi, elle
+> **Durum:** çalışan prototip (v0.3.2). Chrome Web Store'a yüklenmedi, elle
 > "paketlenmemiş öğe" olarak kurulur. Aşağıdaki **Bilinen sınırlar** bölümünü
 > okumadan güvenme.
 
@@ -60,8 +60,10 @@ müdahaleci (yazarken hiç karışılmaz).
 **Otomatik mod**: hiç pencere görmezsin, mesaj maskeli gider, köşede kısa bir
 bildirim çıkar.
 
-Paneldeki **Ayarlar** araç çubuğundaki uzantı penceresini açar (Chrome 127+);
-desteklenmiyorsa tam sayfa bir sekmeye düşer.
+Paneldeki **Ayarlar** düğmesi ayarları **panelin içinde** açar: gönderim,
+yapıştırma, kapsam ve maskeleme stili. Sayfadan ayrılmak gerekmiyor ve stil
+değişikliği "gidecek metin" önizlemesine anında yansıyor. Alttaki *Tüm ayarlar ve
+deneme alanı* bağlantısı tam ayar sayfasını açar.
 
 ### 2. Yapıştırma kapısı
 
@@ -73,8 +75,11 @@ Kişisel veri varsa yapıştırma durur ve aynı panel açılır. Modlar: **Önc
 
 - **Yazarken rozet.** Elle yazdığın metni arka planda tarar (600 ms gecikmeyle)
   ve alanın yanında `⬤ 2 Kişi, IBAN` gibi bir rozet gösterir. Metne dokunmaz;
-  tıklayınca panel açılır. <kbd>Alt</kbd>+<kbd>Shift</kbd>+<kbd>M</kbd> ile de
-  odaktaki alanı maskeleyebilirsin.
+  tıklayınca panel açılır.
+- **Sağ tık menüsü.** Bir alana sağ tıklayıp *Perde: bu alanı maskele*, ya da
+  seçili metne sağ tıklayıp *Perde: token'ları çöz*. Aynı işler
+  <kbd>Alt</kbd>+<kbd>Shift</kbd>+<kbd>M</kbd> ve
+  <kbd>Alt</kbd>+<kbd>Shift</kbd>+<kbd>D</kbd> kısayollarıyla da yapılır.
 - **Cevabı geri çözme.** Varsayılan stil geri çevrilebilir token üretir
   (`[KISI_1]`). Yapay zekânın cevabını seçip
   <kbd>Alt</kbd>+<kbd>Shift</kbd>+<kbd>D</kbd> dersen gerçek değerlere döner.
@@ -221,8 +226,9 @@ npm test
 ## Test
 
 ```bash
-npm test        # 252 birim testi (profiller, kapı modları, ayar göçü, maskeleme
-                # stilleri, token round-trip, manifest ve popup bütünlüğü)
+npm test        # 266 birim testi (profiller, koruma modları, ayar göçü, maskeleme
+                # stilleri, token round-trip, manifest/popup bütünlüğü, arayüz
+                # metinlerinde tire olmadığı)
 ```
 
 DOM katmanı için gerçek tarayıcı testi (playwright gerektirir, `npm test`'in
@@ -233,11 +239,12 @@ npm i -D playwright && npx playwright install chromium
 npm run e2e                            # başsız: xvfb-run -a node tools/e2e.js
 ```
 
-127 kontrol: gönderim kapısının altı yolu (temiz mesaj geçer, kirli mesaj durur,
+146 kontrol: gönderim korumasının altı yolu (temiz mesaj geçer, kirli mesaj durur,
 maskeli gider, maskesiz gönder, Shift+Enter karışmaz, gönder düğmesi, otomatik
 mod, kapalı mod), gidecek-metin önizlemesinin canlılığı, yapıştırma kapısı,
 contenteditable, şifre alanı, üç maskeleme stili, site/ana şalter, yazarken rozet,
-token round-trip, popup "Dene" alanı ve ayar sayfasının kaydırılabilirliği.
+token round-trip, sağ tık menüsünün iki komutu, panel içi ayarlar, popup "Dene"
+alanı ve ayar sayfasının kaydırılabilirliği.
 
 Ayrı bir **sızıntı denetimi** bölümü var: 13 farklı kişisel veri türü içeren bir
 metin gönderilir ve şunlar tek tek doğrulanır — giden metinde hiçbiri kalmamış,
@@ -245,7 +252,7 @@ metin gönderilir ve şunlar tek tek doğrulanır — giden metinde hiçbiri kal
 (yalnızca ayar + sayaç), token haritası oturum belleğinde, konsola hiçbir şey
 basılmamış.
 
-Eklentinin en kırılgan yeri burası ve bu testler geliştirme sırasında dört gerçek
+Eklentinin en kırılgan yeri burası ve bu testler geliştirme sırasında beş gerçek
 hata yakaladı — hiçbiri saf mantık testleriyle bulunamazdı (bkz. CHANGELOG).
 
 ## Lisans

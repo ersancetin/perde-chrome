@@ -171,8 +171,8 @@ async function refreshBadge(tabId, url) {
         await chrome.action.setTitle({
             tabId,
             title: on
-                ? 'Perde — bu sitede açık (' + (EXT_PROFILES[s.profile] || {}).label + ' kapsam)'
-                : 'Perde — bu sitede kapalı',
+                ? 'Perde bu sitede açık (' + (EXT_PROFILES[s.profile] || {}).label + ' kapsam)'
+                : 'Perde bu sitede kapalı',
         });
     } catch (_) { /* sekme kapanmış olabilir */ }
 }

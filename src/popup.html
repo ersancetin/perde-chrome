@@ -186,20 +186,20 @@ footer a { color: var(--text-2); }
 </header>
 
 <div class="shield" id="shield">
-    <span class="dot"></span><span id="shieldText">—</span>
+    <span class="dot"></span><span id="shieldText"></span>
 </div>
 
 <section>
     <div class="lbl">Bu site</div>
     <div class="row">
-        <span class="grow"><span id="host">—</span></span>
+        <span class="grow"><span id="host"></span></span>
         <input type="checkbox" id="siteOn">
     </div>
     <div class="hint" id="siteHint"></div>
 </section>
 
 <section>
-    <div class="lbl">Gönderirken <span class="pill">asıl kapı</span></div>
+    <div class="lbl">Gönderirken <span class="pill">en önemli</span></div>
     <div class="seg" id="sendMode">
         <button data-v="preview" aria-pressed="false">Önce sor</button>
         <button data-v="auto" aria-pressed="false">Otomatik</button>
@@ -250,9 +250,9 @@ footer a { color: var(--text-2); }
 </section>
 
 <section>
-    <div class="lbl">Dene — ne maskelenir?</div>
+    <div class="lbl">Ne maskelenir? Dene</div>
     <textarea id="probe" rows="3" spellcheck="false"
-        placeholder="Metni yaz veya yapıştır — mevcut ayarlarla neyin maskeleneceğini gösterir."></textarea>
+        placeholder="Metni yaz veya yapıştır. Mevcut ayarlarla neyin maskeleneceğini gösterir."></textarea>
     <button class="b tiny" id="probeSample">Örnek metin doldur</button>
     <div id="probeOut" class="probe-out"></div>
 </section>
@@ -277,7 +277,7 @@ footer a { color: var(--text-2); }
     </div>
 </section>
 
-<footer>Tüm analiz bu tarayıcıda çalışır — metin hiçbir sunucuya gitmez.</footer>
+<footer>Tüm analiz bu tarayıcıda çalışır. Metin hiçbir sunucuya gitmez.</footer>
 
 <script src="../engine/dictionaries.js"></script>
 <script src="../engine/recognizers.js"></script>

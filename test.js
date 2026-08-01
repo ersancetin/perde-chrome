@@ -467,7 +467,7 @@ section('Koruma kapıları');
     eq('yalnızca yapıştırma -> partial',
         sum({ enabled: true, pasteMode: 'preview', sendMode: 'off' }).level, 'partial');
     check('yalnızca yapıştırma açıkken elle yazmanın denetlenmediği söylenir',
-        /elle yazdığın/.test(sum({ enabled: true, pasteMode: 'preview', sendMode: 'off' }).text));
+        /[Ee]lle yazdığın/.test(sum({ enabled: true, pasteMode: 'preview', sendMode: 'off' }).text));
     check('iki kapı kapalıyken açıkça uyarılır',
         /denetlenmiyor/.test(sum({ enabled: true, pasteMode: 'off', sendMode: 'off' }).text));
     check('otomatik gönderim özette belirtilir',
@@ -541,6 +541,52 @@ section('manifest.json bütünlüğü');
     // Kısayollar
     check('maskeleme kısayolu tanımlı', !!(manifest.commands || {})['perde-mask-field']);
     check('çözme kısayolu tanımlı', !!(manifest.commands || {})['perde-decode']);
+}
+
+// ─────────────────────────────────────────────────────────────────────────────
+section('arayüz metinlerinde tire yok');
+
+{
+    // Kullanıcı isteği: arayüzde tire/uzun tire kullanılmayacak. Kod yorumları
+    // ve CSS hesapları hariç, kullanıcıya GÖRÜNEN dizeleri denetliyoruz.
+    const files = ['src/ui.js', 'src/popup.js', 'src/policy.js', 'src/content.js',
+                   'src/background.js', 'src/popup.html'];
+
+    // Yalnızca tırnak içindeki metinlere bak; yorum satırlarını atla.
+    const STRING_RE = /'((?:[^'\\\n]|\\.)*)'|"((?:[^"\\\n]|\\.)*)"/g;
+
+    for (const f of files) {
+        const src = read(f);
+        const bad = [];
+        src.split('\n').forEach((line, i) => {
+            const t = line.trim();
+            if (t.startsWith('//') || t.startsWith('*') || t.startsWith('/*')) return;
+            if (/^[.#a-zA-Z][^']*\{/.test(t) || /^[a-z-]+\s*:/.test(t)) return;  // CSS
+            let m;
+            STRING_RE.lastIndex = 0;
+            while ((m = STRING_RE.exec(line)) !== null) {
+                const val = m[1] !== undefined ? m[1] : m[2];
+                if (!val || val.length < 3) continue;
+                if (/[—–]/.test(val) || / - /.test(val)) {
+                    bad.push((i + 1) + ': ' + val.slice(0, 70));
+                }
+            }
+        });
+        check(f + ' arayüz metinlerinde tire yok', bad.length === 0,
+            bad.slice(0, 4).join('\n      '));
+    }
+
+    // HTML'de görünen metin düğümleri
+    const html = read('src/popup.html');
+    const body = html.slice(html.indexOf('<body'));
+    const visible = body.replace(/<[^>]*>/g, ' ');
+    check('popup.html görünen metninde tire yok', !/[—–]|\s-\s/.test(visible),
+        (visible.match(/.{0,40}[—–].{0,40}/) || [''])[0]);
+
+    // "asıl kapı" gibi jargon kalmasın
+    for (const f of files) {
+        check(f + ' içinde "asıl kapı" jargonu yok', !read(f).includes('asıl kapı'));
+    }
 }
 
 // ─────────────────────────────────────────────────────────────────────────────

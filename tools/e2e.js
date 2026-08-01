@@ -561,7 +561,7 @@ function stageExtension() {
     // çıktıya bakıyoruz: dar profilde yer adı AÇIK kalmalı.
     check('dar profilde yer adı maskesiz kalır',
         probe.includes('Düzce Cumayeri Mahallesi, TC [TC_KIMLIK_1]'), probe.slice(0, 220));
-    check('dar profilde tek tespit var', /\b1 tespit —/.test(probe), probe.slice(0, 120));
+    check('dar profilde tek tespit var', /\b1 tespit:/.test(probe), probe.slice(0, 120));
     check('daha geniş profil önerisi çıktı', /profilinde .* tespit daha/.test(probe),
         probe.slice(0, 300));
 
@@ -601,16 +601,141 @@ function stageExtension() {
 
     check('popup JS hatası yok', popErrors.length === 0, popErrors.slice(0, 4).join('\n      '));
     await pop.close();
+    // Popup testi profili 'dar'a çevirdi; sonraki bölümler varsayılanla çalışsın
+    await setSettings({ profile: 'dengeli' });
 
-    // ── 11) Panelden "Ayarlar" ──
+    // ── 11) SAĞ TIK KOMUTLARI ──
+    // Gerçek bağlam menüsü Playwright'tan tıklanamıyor; menünün gönderdiği
+    // mesajın AYNISI service worker'dan gönderilerek yol test ediliyor.
+    // Kritik nokta: sağ tıklamak alanı ODAKLAMIYOR, o yüzden content script
+    // sağ tıklanan öğeyi ayrıca saklıyor.
+    section('sağ tık: bu alanı maskele');
+
+    const tabId2 = await worker().evaluate(async match => {
+        const tabs = await chrome.tabs.query({ url: match });
+        return tabs.length ? tabs[0].id : null;
+    }, LOCAL_MATCH);
+    const menuCmd = type => worker().evaluate(
+        ([id, t]) => chrome.tabs.sendMessage(id, { type: t }), [tabId2, type]);
+
+    await setSettings({ enabled: true, perSite: {}, profile: 'dengeli',
+                        sendMode: 'preview', pasteMode: 'preview', style: 'token' });
+    await page.keyboard.press('Escape');
+    await page.waitForTimeout(300);
+    await typeMsg(LEGAL);
+    // Odağı alandan al ki "activeElement" yolu işe yaramasın; gerçek sağ tık
+    // davranışını taklit ediyoruz.
+    await page.$eval('#msg', e => e.blur());
+    await page.evaluate(() => {
+        const el = document.getElementById('msg');
+        el.dispatchEvent(new MouseEvent('contextmenu', { bubbles: true, button: 2 }));
+    });
+    await page.waitForTimeout(200);
+    await menuCmd('perde:mask-field');
+    await page.waitForTimeout(900);
+    let mk = await shadowText();
+    check('sağ tık ile alan kontrolü açıldı', /alan kontrolü/.test(mk), mk.slice(0, 180));
+    check('sağ tık panelinde bulgular listelendi', /TC Kimlik/.test(mk));
+    await clickInShadow('Maskele');
+    await page.waitForTimeout(700);
+    let mv = await page.$eval('#msg', e => e.value);
+    check('sağ tık ile alan maskelendi', /\[KISI_1\]/.test(mv), mv.slice(0, 140));
+    for (const sec of SECRETS) check('sağ tık maskesinde sızmadı: ' + sec, !mv.includes(sec));
+
+    // Odak da yok, sağ tık da yok: yine de tek alan varsa bulunmalı, yoksa
+    // anlaşılır bir bildirim vermeli (sessiz kalmamalı)
+    section('sağ tık: hedef bulunamazsa');
+    await page.$eval('#msg', e => { e.value = ''; e.blur(); });
+    await page.evaluate(() => {
+        document.querySelector('h1').dispatchEvent(
+            new MouseEvent('contextmenu', { bubbles: true, button: 2 }));
+    });
+    await menuCmd('perde:mask-field');
+    await page.waitForTimeout(700);
+    mk = await shadowText();
+    check('hedef yoksa sessiz kalmıyor, bildirim veriyor',
+        /boş|bulunamadı|kişisel veri/.test(mk), mk.slice(0, 200) || '(hiç mesaj yok)');
+
+    section('sağ tık: token çöz');
+    // Önce bir şey maskele ki haritada token olsun
+    await typeMsg(LEGAL);
+    await page.keyboard.press('Enter');
+    await page.waitForTimeout(800);
+    await clickInShadow('Maskele ve gönder');
+    await page.waitForTimeout(1000);
+    const decodeTarget = await page.evaluate(() => {
+        const items = document.querySelectorAll('#sent .sent-item');
+        const li = items[items.length - 1];
+        const r = document.createRange();
+        r.selectNodeContents(li);
+        const s = window.getSelection();
+        s.removeAllRanges(); s.addRange(r);
+        return li.textContent.slice(0, 40);
+    });
+    check('çözülecek metin seçildi', decodeTarget.length > 10, decodeTarget);
+    await menuCmd('perde:decode-selection');
+    await page.waitForTimeout(1000);
+    const dk = await shadowText();
+    check('sağ tık ile çözme paneli açıldı', /çözülmüş metin/.test(dk), dk.slice(0, 200));
+    check('sağ tık ile çözülen metinde gerçek isim var', /Ahmet Yılmaz/.test(dk));
+
+    // Token içermeyen seçimde anlaşılır uyarı
+    await page.keyboard.press('Escape');
+    await page.evaluate(() => {
+        const r = document.createRange();
+        r.selectNodeContents(document.querySelector('h1'));
+        const s = window.getSelection();
+        s.removeAllRanges(); s.addRange(r);
+    });
+    await menuCmd('perde:decode-selection');
+    await page.waitForTimeout(700);
+    check('token içermeyen seçimde açıklayıcı uyarı',
+        /token yok/.test(await shadowText()), (await shadowText()).slice(0, 160));
+    await page.keyboard.press('Escape');
+
+    // ── 12) Panel içi ayarlar ──
+    section('panel içi ayarlar');
+    await typeMsg(LEGAL);
+    await page.keyboard.press('Enter');
+    await page.waitForTimeout(800);
+    await clickInShadow('Ayarlar');
+    await page.waitForTimeout(500);
+    let cfg = await shadowText();
+    check('ayar bölmesi panel içinde açıldı', /Gönderirken/.test(cfg), cfg.slice(0, 220));
+    check('ayar bölmesinde kapsam var', /Kapsam/.test(cfg));
+    check('ayar bölmesinde stil var', /Maskeleme stili/.test(cfg));
+
+    // Stili değiştir: önizleme hemen değişmeli
+    await clickInShadow('****');
+    await page.waitForTimeout(500);
+    await clickInShadow('Ayarlar');            // listeye geri dön
+    await page.waitForTimeout(400);
+    const starPv = await shadowTextOf('pv-body');
+    check('panelden stil değişimi önizlemeye yansıdı', starPv.includes('*'),
+        starPv.slice(0, 160));
+    check('yıldız stiline geçince token kalmadı', !/\[KISI_1\]/.test(starPv));
+
+    // Kalıcı kaydedilmiş mi?
+    const savedStyle = await worker().evaluate(async () => {
+        const { settings } = await chrome.storage.local.get('settings');
+        return settings.style;
+    });
+    check('panelden yapılan ayar kalıcı kaydedildi', savedStyle === 'star', String(savedStyle));
+    await setSettings({ style: 'token' });
+    await page.keyboard.press('Escape');
+    await page.waitForTimeout(300);
+
+    // ── 13) Panelden "Ayarlar" (tam sayfa) ──
     // Şikayet: sekmede açılan ayar sayfası kaydırılamıyor ve tıklanamıyordu.
     // Artık önce uzantı penceresi denenir; olmazsa tam sayfa sekmeye düşer.
-    section('panelden Ayarlar');
+    section('panelden tüm ayarlar');
     await typeMsg(LEGAL);
     await page.keyboard.press('Enter');
     await page.waitForTimeout(800);
     const tabsBefore = context.pages().length;
     await clickInShadow('Ayarlar');
+    await page.waitForTimeout(400);
+    await clickInShadow('Tüm ayarlar ve deneme alanı');
     await page.waitForTimeout(1200);
     const opened = context.pages().find(pg => pg.url().includes('popup.html'));
     const openedPopupWindow = context.pages().length === tabsBefore;
@@ -629,7 +754,7 @@ function stageExtension() {
     await page.keyboard.press('Escape');
     await page.waitForTimeout(300);
 
-    // ── 12) SIZINTI DENETİMİ ──
+    // ── 14) SIZINTI DENETİMİ ──
     // Son kontrol: zengin bir metinde hiçbir kişisel veri dışarı çıkmıyor mu,
     // ve eklentinin kendi tuttuğu yerlerde kalıcı veri var mı?
     section('sızıntı denetimi');
@@ -701,7 +826,7 @@ function stageExtension() {
     leaked = RICH_SECRETS.filter(x => consoleDump.includes(x));
     check('konsola kişisel veri basılmıyor', leaked.length === 0, 'sızan: ' + leaked.join(' | '));
 
-    // ── 13) Konsol temizliği ──
+    // ── 15) Konsol temizliği ──
     section('konsol');
     check('sayfada JS hatası yok', errors.length === 0, errors.slice(0, 5).join('\n      '));
 

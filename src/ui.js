@@ -50,7 +50,8 @@ const PERDE_UI_CSS = `
   display: flex; align-items: center; gap: 8px;
   padding: 12px 14px; background: #1a1917; color: #fff; flex: none;
 }
-.head .title { font-size: 12.5px; font-weight: 600; letter-spacing: -0.01em; }
+.head .title { font-size: 12.5px; font-weight: 400; letter-spacing: -0.01em; opacity: .9; }
+.head .title b { font-weight: 600; opacity: 1; margin-right: 3px; }
 .head .spacer { flex: 1; }
 .head .x {
   background: none; border: none; color: rgba(255,255,255,0.5);
@@ -163,6 +164,9 @@ button.b.ghost:hover { background: #efeee9; }
 button.b.risky { color: #8a3428; border-color: #e6cfca; }
 button.b.risky:hover { background: #fdf0ee; border-color: #d9b8b1; }
 
+/* [hidden] özniteliği, sınıftaki display:flex'i yenemiyor: açıkça gizle */
+[hidden] { display: none !important; }
+
 /* Tümünü seç/bırak satırı */
 .bulk {
   display: flex; align-items: center; gap: 8px;
@@ -179,12 +183,34 @@ button.b.risky:hover { background: #fdf0ee; border-color: #d9b8b1; }
 .bulk button:hover { color: #22211e; }
 .bulk .spacer { flex: 1; }
 
+/* ─── Panel içi ayarlar ─── */
+.cfg { overflow-y: auto; flex: 1; min-height: 0; padding: 4px 0 8px; }
+.cfg-row { padding: 9px 14px 0; }
+.cfg-lbl {
+  font-size: 11px; font-weight: 600; color: #8a8880; margin-bottom: 6px;
+}
+.cfg-seg { display: flex; border: 1px solid #dddcd7; border-radius: 7px; overflow: hidden; }
+.cfg-seg button {
+  flex: 1; font-family: inherit; font-size: 11.5px; padding: 6px 4px;
+  background: #fff; border: none; border-right: 1px solid #dddcd7;
+  color: #5a5850; cursor: pointer; white-space: nowrap;
+}
+.cfg-seg button:last-child { border-right: none; }
+.cfg-seg button:hover { background: #f7f6f3; }
+.cfg-seg button[aria-pressed="true"] { background: #1a1917; color: #fff; font-weight: 500; }
+.cfg-foot { padding: 12px 14px 4px; }
+.cfg-foot button {
+  font-family: inherit; font-size: 11.5px; font-weight: 500;
+  background: none; border: none; padding: 0; cursor: pointer;
+  color: #5a5850; text-decoration: underline;
+}
+.cfg-foot button:hover { color: #22211e; }
+
 /* ─── Gidecek metin önizlemesi ─── */
 .preview { flex: none; border-top: 1px solid #eae9e5; background: #fbfaf8; }
 .pv-head {
   display: flex; align-items: center; gap: 6px; width: 100%;
-  font-family: inherit; font-size: 11px; font-weight: 600;
-  letter-spacing: .03em; text-transform: uppercase;
+  font-family: inherit; font-size: 11.5px; font-weight: 600;
   color: #7d7b74; background: none; border: none;
   padding: 8px 14px; cursor: pointer; text-align: left;
 }
@@ -335,7 +361,7 @@ const PerdeUI = (() => {
 
         p.innerHTML =
             '<div class="head">' + PERDE_LOCK_SVG +
-                '<span class="title">Perde — ' + mt.title + '</span>' +
+                '<span class="title"><b>Perde</b> ' + mt.title + '</span>' +
                 '<span class="spacer"></span>' +
                 '<button class="x" data-act="close" title="Kapat (Esc)">&times;</button>' +
             '</div>' +
@@ -351,6 +377,7 @@ const PerdeUI = (() => {
                 '<button data-act="none">tümünü açık bırak</button>' +
             '</div>' +
             '<div class="list"></div>' +
+            '<div class="cfg" data-role="cfg" hidden></div>' +
             '<div class="preview" data-role="preview">' +
                 '<button class="pv-head" data-act="togglePreview" aria-expanded="true">' +
                     '<span class="chev">▾</span>' +
@@ -360,7 +387,7 @@ const PerdeUI = (() => {
             '</div>' +
             '<div class="warn" data-role="warn"></div>' +
             '<div class="foot">' +
-                '<button class="b ghost" data-act="settings" title="Ayarlar">Ayarlar</button>' +
+                '<button class="b ghost" data-act="settings">Ayarlar</button>' +
                 '<span class="spacer"></span>' +
                 '<button class="b' + (isSend ? ' risky' : '') + '" data-act="cancel">' +
                     perdeEsc(mt.cancel) + '</button>' +
@@ -405,6 +432,55 @@ const PerdeUI = (() => {
         const countEl = p.querySelector('[data-role="count"]');
         const bulkInfo = p.querySelector('[data-role="bulkinfo"]');
 
+        // ── Panel içi ayarlar ──
+        // chrome.action.openPopup() içerik betiğinden gelen mesajda kullanıcı
+        // etkileşimi taşımadığı için güvenilmez; ayarları panelin içine alıyoruz,
+        // böylece hiçbir yere gitmeden her koşulda değiştirilebiliyor.
+        const cfgBox = p.querySelector('[data-role="cfg"]');
+        const listBox = p.querySelector('.list');
+        const pvBox = p.querySelector('[data-role="preview"]');
+        const bulkBox = p.querySelector('.bulk');
+        let cfgOpen = false;
+
+        const CFG_GROUPS = [
+            { key: 'sendMode', title: 'Gönderirken',
+              opts: [['preview', 'Önce sor'], ['auto', 'Otomatik'], ['off', 'Kapalı']] },
+            { key: 'pasteMode', title: 'Yapıştırınca',
+              opts: [['preview', 'Önce sor'], ['silent', 'Sessiz'], ['off', 'Kapalı']] },
+            { key: 'profile', title: 'Kapsam',
+              opts: [['dar', 'Dar'], ['dengeli', 'Dengeli'], ['tumu', 'Tümü']] },
+            { key: 'style', title: 'Maskeleme stili',
+              opts: [['token', '[KISI_1]'], ['label', '<Kişi>'], ['star', '****']] },
+        ];
+
+        function drawCfg() {
+            const cur = opts.settings || {};
+            let h = '';
+            for (const g of CFG_GROUPS) {
+                h += '<div class="cfg-row"><div class="cfg-lbl">' + perdeEsc(g.title) + '</div>' +
+                     '<div class="cfg-seg">';
+                for (const [v, label] of g.opts) {
+                    h += '<button data-set="' + g.key + '" data-val="' + v + '"' +
+                         (cur[g.key] === v ? ' aria-pressed="true"' : '') + '>' +
+                         perdeEsc(label) + '</button>';
+                }
+                h += '</div></div>';
+            }
+            h += '<div class="cfg-foot">' +
+                 '<button data-act="allSettings">Tüm ayarlar ve deneme alanı</button>' +
+                 '</div>';
+            cfgBox.innerHTML = h;
+        }
+
+        function toggleCfg(show) {
+            cfgOpen = show;
+            cfgBox.hidden = !show;
+            listBox.hidden = show;
+            bulkBox.hidden = show;
+            pvBox.hidden = show;
+            if (show) drawCfg();
+        }
+
         const pvBody = p.querySelector('[data-role="pvbody"]');
         const pvLabel = p.querySelector('[data-role="pvlabel"]');
 
@@ -418,7 +494,7 @@ const PerdeUI = (() => {
                 const out = opts.previewFn(kept);
                 pvBody.textContent = out;
                 pvLabel.textContent = mt.preview +
-                    (kept.size ? ' — ' + kept.size + ' veri açık' : '');
+                    (kept.size ? ' (' + kept.size + ' veri açık)' : '');
             }
             // Kısa tutuluyor: uzun metin toplu seçim satırını iki satıra kırıyordu
             bulkInfo.textContent = kept.size === 0
@@ -428,7 +504,7 @@ const PerdeUI = (() => {
             if (kept.size > 0) {
                 warn.className = 'warn risk';
                 warn.innerHTML = '<span class="ico">!</span><span>' + kept.size +
-                    ' veri <b>açık</b> gidecek — işaretini kaldırdığın satırlar ' +
+                    ' veri <b>açık</b> gidecek. İşaretini kaldırdığın satırlar ' +
                     'gerçek haliyle ' + (isSend ? 'yapay zekâya' : 'karşı tarafa') +
                     ' ulaşır.</span>';
             } else {
@@ -456,13 +532,24 @@ const PerdeUI = (() => {
         }
 
         p.addEventListener('click', e => {
+            const setKey = e.target && e.target.getAttribute && e.target.getAttribute('data-set');
+            if (setKey) {
+                e.preventDefault(); e.stopPropagation();
+                const val = e.target.getAttribute('data-val');
+                if (opts.settings) opts.settings[setKey] = val;
+                if (opts.onSetting) opts.onSetting(setKey, val);
+                drawCfg();
+                refresh();          // stil değişince önizleme de değişir
+                return;
+            }
             const act = e.target && e.target.getAttribute && e.target.getAttribute('data-act');
             if (!act) return;
             e.preventDefault(); e.stopPropagation();
             if (act === 'ok') opts.onConfirm(kept);
             else if (act === 'cancel') opts.onCancel();
             else if (act === 'close') { hide(); if (opts.onClose) opts.onClose(); }
-            else if (act === 'settings') opts.onSettings();
+            else if (act === 'settings') toggleCfg(!cfgOpen);
+            else if (act === 'allSettings') opts.onSettings();
             else if (act === 'all') setAll(true);
             else if (act === 'none') setAll(false);
             else if (act === 'togglePreview') {
@@ -516,7 +603,7 @@ const PerdeUI = (() => {
         const leftover = result.leftover && result.leftover.length;
         p.innerHTML =
             '<div class="head">' + PERDE_LOCK_SVG +
-                '<span class="title">Perde — çözülmüş metin</span>' +
+                '<span class="title"><b>Perde</b> çözülmüş metin</span>' +
                 '<span class="spacer"></span>' +
                 '<button class="x" data-act="close" title="Kapat">&times;</button>' +
             '</div>' +
@@ -526,7 +613,7 @@ const PerdeUI = (() => {
             (leftover
                 ? '<div class="warn risk">' + leftover + ' token çözülemedi: ' +
                   perdeEsc(result.leftover.slice(0, 6).join(', ')) +
-                  ' — model bozmuş olabilir, elle kontrol et.</div>'
+                  '. Model bozmuş olabilir, elle kontrol et.</div>'
                 : '') +
             '<div class="foot"><span class="spacer"></span>' +
                 '<button class="b primary" data-act="copy">Kopyala</button></div>';

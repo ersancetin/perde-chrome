@@ -9,7 +9,7 @@ const ALL_ENTITIES = Object.keys(ENTITY_LABELS);
 const HINTS = {
     style: {
         token: 'Geri çevrilebilir. Yapay zekânın cevabını Alt+Shift+D ile gerçek isimlere döndürebilirsin.',
-        label: 'Okunur ama geri çevrilemez — cevaptaki etiketleri elle eşlemen gerekir.',
+        label: 'Okunur ama geri çevrilemez. Cevaptaki etiketleri elle eşlemen gerekir.',
         star: 'En sert seçenek. Yapay zeka verinin türünü bile görmez, bu yüzden cevap kalitesi düşebilir.',
     },
 };
@@ -50,7 +50,7 @@ function render() {
     $('typingHints').checked = settings.typingHints !== false;
 
     // Alan adı monospace görünür; "çalışmaz" mesajı normal metin olmalı
-    $('host').textContent = host || 'bu sekmede çalışmaz';
+    $('host').textContent = host || 'Bu sekmede çalışmaz';
     $('host').classList.toggle('site', !!host);
     const siteOn = extSiteEnabled({ ...settings, enabled: true }, host);
     $('siteOn').checked = siteOn && settings.enabled !== false;
@@ -89,7 +89,7 @@ function render() {
     $('profileHint').textContent = prof.hint;
     const open = extResolveEntities(settings, ALL_ENTITIES).size;
     $('coverage').innerHTML = '<b>' + open + '</b> / ' + ALL_ENTITIES.length +
-        ' veri türü açık' + (prof.short ? ' — ' + esc(prof.short) : '');
+        ' veri türü açık' + (prof.short ? ' (' + esc(prof.short) + ')' : '');
 
     runProbe();
 }
@@ -134,10 +134,10 @@ function doProbe() {
     if (!items.length) {
         html += '<div class="none">Bu ayarlarla <b>hiçbir şey maskelenmez</b>' +
             (text.length < settings.minLength
-                ? ' — metin ' + settings.minLength + ' karakterden kısa, hiç taranmıyor.'
+                ? '. Metin ' + settings.minLength + ' karakterden kısa, hiç taranmıyor.'
                 : '.') + '</div>';
     } else {
-        html += '<div class="probe-sum"><b>' + items.length + '</b> tespit — ' +
+        html += '<div class="probe-sum"><b>' + items.length + '</b> tespit: ' +
             esc(extGroupText(groups, 4)) + '</div>';
         for (const it of items) {
             html += '<div class="probe-hit">' +

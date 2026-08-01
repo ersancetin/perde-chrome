@@ -186,6 +186,19 @@
         try { chrome.runtime.sendMessage({ type: 'perde:open-options' }); } catch (_) {}
     }
 
+    // Panel içindeki ayar değişikliğini kalıcı yaz. storage.onChanged geri
+    // döneceği için applySettings tekrar çalışır; sorun değil, aynı değer.
+    function saveSetting(key, value) {
+        settings = { ...settings, [key]: value };
+        enabledEntities = extResolveEntities(settings, ALL_ENTITIES);
+        try {
+            chrome.storage.local.get('settings', res => {
+                const merged = { ...(res && res.settings), [key]: value };
+                chrome.storage.local.set({ settings: merged });
+            });
+        } catch (_) { /* kalıcı yazamazsak en azından bu panel için geçerli */ }
+    }
+
     // ─── 1) Yapıştırma yakalama ───────────────────────────────────────────────
 
     document.addEventListener('paste', onPaste, true);
@@ -238,6 +251,9 @@
             // Panelde gösterilecek "gidecek metin": kutucuklar değiştikçe
             // yeniden hesaplanır, kullanıcı tam olarak neyin çıkacağını görür.
             previewFn: (kept) => maskOf(text, findings, kept).text,
+            // Panel içi ayarlar buradan okur/yazar; sayfadan ayrılmak gerekmiyor.
+            settings,
+            onSetting: saveSetting,
             onConfirm: (kept) => {
                 panelOpen = false; PerdeUI.hide();
                 const { text: masked, map } = maskOf(text, findings, kept);
@@ -346,7 +362,7 @@
                 );
                 if (!sent) {
                     PerdeUI.showToast(
-                        items.length + ' veri maskelendi — göndermek için tekrar Enter\'a bas',
+                        items.length + ' veri maskelendi. Göndermek için tekrar Enter\'a bas',
                         null, null, 6000);
                 }
             }, 60);
@@ -364,6 +380,9 @@
             // Panelde gösterilecek "gidecek metin": kutucuklar değiştikçe
             // yeniden hesaplanır, kullanıcı tam olarak neyin çıkacağını görür.
             previewFn: (kept) => maskOf(text, findings, kept).text,
+            // Panel içi ayarlar buradan okur/yazar; sayfadan ayrılmak gerekmiyor.
+            settings,
+            onSetting: saveSetting,
             onConfirm: (kept) => {
                 panelOpen = false; PerdeUI.hide(); lastBadgeSig = '';
                 const { text: masked, map } = maskOf(text, findings, kept);
@@ -372,7 +391,7 @@
                 bumpStat(items.length - kept.size);
                 setTimeout(() => {
                     if (!resume()) {
-                        PerdeUI.showToast('Maskelendi — göndermek için Enter\'a bas',
+                        PerdeUI.showToast('Maskelendi. Göndermek için Enter\'a bas',
                             null, null, 5000);
                     }
                 }, 60);
@@ -483,6 +502,9 @@
             // Panelde gösterilecek "gidecek metin": kutucuklar değiştikçe
             // yeniden hesaplanır, kullanıcı tam olarak neyin çıkacağını görür.
             previewFn: (kept) => maskOf(text, findings, kept).text,
+            // Panel içi ayarlar buradan okur/yazar; sayfadan ayrılmak gerekmiyor.
+            settings,
+            onSetting: saveSetting,
             onConfirm: (kept) => {
                 panelOpen = false; PerdeUI.hide(); lastBadgeSig = '';
                 const { text: masked, map } = maskOf(text, findings, kept);
@@ -497,6 +519,12 @@
     }
 
     // ─── Kısayollar / menü komutları ──────────────────────────────────────────
+    //
+    // DİKKAT: Chrome'da bir alana SAĞ tıklamak onu odaklamıyor. Bu yüzden sağ tık
+    // menüsünden gelen komutta document.activeElement genelde <body> oluyordu ve
+    // "bu alanı maskele" hiç çalışmıyordu. Sağ tıklanan öğeyi ayrıca saklıyoruz.
+    let lastContextTarget = null;
+    document.addEventListener('contextmenu', e => { lastContextTarget = e.target; }, true);
 
     chrome.runtime.onMessage.addListener((msg, _sender, respond) => {
         if (!msg) return;
@@ -506,31 +534,59 @@
     });
 
     function maskFocusedField() {
-        const target = editableFrom(document.activeElement);
+        // Sırayla: sağ tıklanan öğe, odaktaki öğe, sayfadaki tek yazma alanı.
+        const target = editableFrom(lastContextTarget)
+            || editableFrom(document.activeElement)
+            || soleEditable();
         if (!target) {
-            PerdeUI.showToast('Önce bir metin alanına tıkla.', null, null, 2500);
+            PerdeUI.showToast('Maskelenecek alan bulunamadı. Alanın içine tıklayıp tekrar dene.',
+                null, null, 4000);
             return;
         }
         const text = fieldText(target);
+        if (!text.trim()) {
+            PerdeUI.showToast('Bu alan boş.', null, null, 3000);
+            return;
+        }
         const findings = analyze(text);
         if (!findings.length) {
-            PerdeUI.showToast('Bu alanda kişisel veri bulunamadı.', null, null, 2500);
+            PerdeUI.showToast('Bu alanda kişisel veri bulunamadı.', null, null, 3000);
             return;
         }
         const { items, groups } = extSummarize(findings, FRIENDLY_LABELS);
         openFieldPanel(target, text, findings, items, groups);
     }
 
+    // Sayfada tek bir dolu yazma alanı varsa hedefi tahmin etmek güvenli.
+    function soleEditable() {
+        const all = [...document.querySelectorAll(
+            'textarea, input[type="text"], input[type="search"], [contenteditable="true"]')]
+            .filter(el => !isPasswordField(el) && el.offsetParent !== null)
+            .map(el => editableFrom(el))
+            .filter(Boolean);
+        const uniq = [...new Set(all)];
+        return uniq.length === 1 ? uniq[0] : null;
+    }
+
     function decodeSelection() {
         const sel = String(window.getSelection() || '');
         if (!sel.trim()) {
-            PerdeUI.showToast('Önce çözmek istediğin metni seç.', null, null, 2500);
+            PerdeUI.showToast('Önce çözmek istediğin metni seç, sonra tekrar dene.',
+                null, null, 4000);
+            return;
+        }
+        // Seçimde bizim şeklimizde hiç token yoksa bunu ayrıca söyle: kullanıcı
+        // yanlış yeri seçmiş olabilir, "kayıtlı token yok" demek yanıltıcı olur.
+        if (!/\[[A-Z][A-Z0-9_]*_\d+\]/.test(sel)) {
+            PerdeUI.showToast('Seçili metinde [KISI_1] gibi bir token yok.', null, null, 4000);
             return;
         }
         chrome.runtime.sendMessage({ type: 'perde:get-map', host: location.hostname }, res => {
             const entries = (res && res.entries) || [];
             if (!entries.length) {
-                PerdeUI.showToast('Bu sitede kayıtlı token yok.', null, null, 3000);
+                PerdeUI.showToast(
+                    'Bu sitede kayıtlı token yok. Tarayıcı kapandıysa harita silinir.',
+                    null, null, 4500);
                 return;
             }
             const result = deAnonymize(sel, new Map(entries));
