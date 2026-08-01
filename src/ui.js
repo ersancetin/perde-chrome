@@ -179,6 +179,27 @@ button.b.risky:hover { background: #fdf0ee; border-color: #d9b8b1; }
 .bulk button:hover { color: #22211e; }
 .bulk .spacer { flex: 1; }
 
+/* ─── Gidecek metin önizlemesi ─── */
+.preview { flex: none; border-top: 1px solid #eae9e5; background: #fbfaf8; }
+.pv-head {
+  display: flex; align-items: center; gap: 6px; width: 100%;
+  font-family: inherit; font-size: 11px; font-weight: 600;
+  letter-spacing: .03em; text-transform: uppercase;
+  color: #7d7b74; background: none; border: none;
+  padding: 8px 14px; cursor: pointer; text-align: left;
+}
+.pv-head:hover { color: #4a4842; }
+.pv-head .chev { font-size: 9px; transition: transform .12s; }
+.preview.closed .pv-head .chev { transform: rotate(-90deg); }
+.pv-body {
+  padding: 0 14px 11px;
+  font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+  font-size: 11.5px; line-height: 1.55; color: #4a4842;
+  white-space: pre-wrap; word-break: break-word;
+  max-height: 132px; overflow-y: auto;
+}
+.preview.closed .pv-body { display: none; }
+
 /* ─── Kısa bildirim (sessiz mod) ─── */
 .toast {
   display: flex; align-items: center; gap: 9px;
@@ -302,9 +323,12 @@ const PerdeUI = (() => {
         // Üç bağlam, üç ayrı dil: yapıştırma / gönderim / elle alan kontrolü.
         // Gönderim en kritik olanı — veri tam o an dışarı çıkıyor.
         const MODE_TEXT = {
-            paste: { title: 'yapıştırma kontrolü', ok: 'Maskeli yapıştır', cancel: 'Olduğu gibi yapıştır' },
-            send:  { title: 'gönderim kontrolü',   ok: 'Maskele ve gönder', cancel: 'Maskesiz gönder' },
-            field: { title: 'alan kontrolü',       ok: 'Maskele',           cancel: 'Vazgeç' },
+            paste: { title: 'yapıştırma kontrolü', ok: 'Maskeli yapıştır', cancel: 'Olduğu gibi yapıştır',
+                     preview: 'Yapıştırılacak metin' },
+            send:  { title: 'gönderim kontrolü',   ok: 'Maskele ve gönder', cancel: 'Maskesiz gönder',
+                     preview: 'Gidecek metin' },
+            field: { title: 'alan kontrolü',       ok: 'Maskele',           cancel: 'Vazgeç',
+                     preview: 'Alana yazılacak metin' },
         };
         const mt = MODE_TEXT[opts.mode] || MODE_TEXT.field;
         const isSend = opts.mode === 'send';
@@ -327,6 +351,13 @@ const PerdeUI = (() => {
                 '<button data-act="none">tümünü açık bırak</button>' +
             '</div>' +
             '<div class="list"></div>' +
+            '<div class="preview" data-role="preview">' +
+                '<button class="pv-head" data-act="togglePreview" aria-expanded="true">' +
+                    '<span class="chev">▾</span>' +
+                    '<span data-role="pvlabel">' + perdeEsc(mt.preview) + '</span>' +
+                '</button>' +
+                '<div class="pv-body" data-role="pvbody"></div>' +
+            '</div>' +
             '<div class="warn" data-role="warn"></div>' +
             '<div class="foot">' +
                 '<button class="b ghost" data-act="settings" title="Ayarlar">Ayarlar</button>' +
@@ -374,9 +405,21 @@ const PerdeUI = (() => {
         const countEl = p.querySelector('[data-role="count"]');
         const bulkInfo = p.querySelector('[data-role="bulkinfo"]');
 
+        const pvBody = p.querySelector('[data-role="pvbody"]');
+        const pvLabel = p.querySelector('[data-role="pvlabel"]');
+
         function refresh() {
             const maskCount = opts.items.length - kept.size;
             countEl.textContent = maskCount;
+
+            // Tam olarak ne gideceğini göster. Kullanıcının son kontrolü bu:
+            // bulgu listesi "ne bulundum" der, bu blok "ne gidiyor" der.
+            if (opts.previewFn) {
+                const out = opts.previewFn(kept);
+                pvBody.textContent = out;
+                pvLabel.textContent = mt.preview +
+                    (kept.size ? ' — ' + kept.size + ' veri açık' : '');
+            }
             // Kısa tutuluyor: uzun metin toplu seçim satırını iki satıra kırıyordu
             bulkInfo.textContent = kept.size === 0
                 ? 'Tümü maskelenecek'
@@ -422,6 +465,12 @@ const PerdeUI = (() => {
             else if (act === 'settings') opts.onSettings();
             else if (act === 'all') setAll(true);
             else if (act === 'none') setAll(false);
+            else if (act === 'togglePreview') {
+                const box = p.querySelector('[data-role="preview"]');
+                box.classList.toggle('closed');
+                p.querySelector('.pv-head').setAttribute(
+                    'aria-expanded', String(!box.classList.contains('closed')));
+            }
         });
         // Panelde tıklamak sayfanın odağını kaçırmasın (editörler odağı kaybedince
         // state bozuyor); onay kutuları ve düğmeler hariç.

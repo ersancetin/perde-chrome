@@ -235,6 +235,9 @@
             groups,
             summaryText: extGroupText(groups),
             styleName: settings.style,
+            // Panelde gösterilecek "gidecek metin": kutucuklar değiştikçe
+            // yeniden hesaplanır, kullanıcı tam olarak neyin çıkacağını görür.
+            previewFn: (kept) => maskOf(text, findings, kept).text,
             onConfirm: (kept) => {
                 panelOpen = false; PerdeUI.hide();
                 const { text: masked, map } = maskOf(text, findings, kept);
@@ -358,6 +361,9 @@
             groups,
             summaryText: extGroupText(groups),
             styleName: settings.style,
+            // Panelde gösterilecek "gidecek metin": kutucuklar değiştikçe
+            // yeniden hesaplanır, kullanıcı tam olarak neyin çıkacağını görür.
+            previewFn: (kept) => maskOf(text, findings, kept).text,
             onConfirm: (kept) => {
                 panelOpen = false; PerdeUI.hide(); lastBadgeSig = '';
                 const { text: masked, map } = maskOf(text, findings, kept);
@@ -474,6 +480,9 @@
             groups,
             summaryText: extGroupText(groups),
             styleName: settings.style,
+            // Panelde gösterilecek "gidecek metin": kutucuklar değiştikçe
+            // yeniden hesaplanır, kullanıcı tam olarak neyin çıkacağını görür.
+            previewFn: (kept) => maskOf(text, findings, kept).text,
             onConfirm: (kept) => {
                 panelOpen = false; PerdeUI.hide(); lastBadgeSig = '';
                 const { text: masked, map } = maskOf(text, findings, kept);

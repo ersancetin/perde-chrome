@@ -483,6 +483,9 @@ section('manifest.json bütünlüğü');
 
     eq('manifest sürümü 3', manifest.manifest_version, 3);
     check('sürüm numarası var', /^\d+\.\d+\.\d+$/.test(manifest.version || ''), manifest.version);
+    // İkisi ayrışırsa hangi sürümün yüklendiği belirsizleşiyor
+    const pkg = JSON.parse(read('package.json'));
+    eq('manifest ve package.json sürümü aynı', manifest.version, pkg.version);
 
     // Bildirilen her script gerçekten var mı? (engine/* build ile üretilir,
     // o yüzden kökteki kaynağına bakıyoruz — test build'e bağımlı olmasın.)
@@ -538,6 +541,31 @@ section('manifest.json bütünlüğü');
     // Kısayollar
     check('maskeleme kısayolu tanımlı', !!(manifest.commands || {})['perde-mask-field']);
     check('çözme kısayolu tanımlı', !!(manifest.commands || {})['perde-decode']);
+}
+
+// ─────────────────────────────────────────────────────────────────────────────
+section('popup tam sayfa modu');
+
+{
+    // "Ayarlar" düğmesi popup'ı sekmede açabiliyor. body'ye overflow:hidden
+    // koymak o sayfayı kaydırılamaz ve tıklanamaz hale getiriyordu.
+    const html = read('src/popup.html');
+    const fullRule = (html.match(/body\.full\s*\{[^}]*\}/) || [''])[0];
+    check('body.full kuralı var', !!fullRule);
+    check('body.full overflow:hidden içermiyor', !/overflow\s*:\s*hidden/.test(fullRule),
+        fullRule);
+    check('tam sayfa modunda genişlik sınırı var', /max-width/.test(fullRule), fullRule);
+
+    // Motor popup'a yükleniyor mu? ("Dene" alanı buna bağlı)
+    for (const f of ['dictionaries.js', 'recognizers.js', 'ner-engine.js', 'ai-workflow.js']) {
+        check('popup motoru yüklüyor: ' + f, html.includes('../engine/' + f), f);
+    }
+    check('popup policy.js yüklüyor', html.includes('policy.js'));
+    const iEngine = html.indexOf('../engine/ner-engine.js');
+    const iPolicy = html.indexOf('src="policy.js"');
+    const iPopup = html.indexOf('src="popup.js"');
+    check('popup script sırası doğru', iEngine < iPolicy && iPolicy < iPopup,
+        [iEngine, iPolicy, iPopup].join(' < '));
 }
 
 // ─────────────────────────────────────────────────────────────────────────────

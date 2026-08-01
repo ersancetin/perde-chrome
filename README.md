@@ -4,7 +4,7 @@ Yapay zeka sitelerine **yazdığın ve yapıştırdığın kişisel verileri, ta
 çıkmadan** maskeler. Tespit motoru [perde-web](https://github.com/ersancetin/perde-web)
 ile aynı; hiçbir şey sunucuya gitmez, ağ isteği yok.
 
-> **Durum:** çalışan prototip (v0.3.0). Chrome Web Store'a yüklenmedi, elle
+> **Durum:** çalışan prototip (v0.3.1). Chrome Web Store'a yüklenmedi, elle
 > "paketlenmemiş öğe" olarak kurulur. Aşağıdaki **Bilinen sınırlar** bölümünü
 > okumadan güvenme.
 
@@ -28,11 +28,20 @@ Perde — gönderim kontrolü
 ☑ cumayeri mahallesi, düzce    Adres     ▬▬▬▬▭  %85
 ☑ TR3300061005197864578413 26  IBAN      ▬▬▬▬▬ %100
 
+▾ GİDECEK METİN
+  Müvekkilim [KISI_1] (TC [TC_KIMLIK_1]), [ADRES_1] adresinde
+  ikamet ediyor. IBAN [IBAN_1], tel [TELEFON_1]
+
 [Ayarlar]           [Maskesiz gönder]  [Maskele ve gönder]
 ```
 
-Onaylayınca maskeli hali gider. İstemediğin satırın işaretini kaldırırsan o veri
-üstü çizili görünür ve kırmızı **açık gidecek** uyarısı alır.
+**Gidecek metin** bloğu son kontrolün: yapay zekâya tam olarak ne ulaşacağını
+gösterir. Bir satırın işaretini kaldırdığın anda blok yeniden hesaplanır — o veri
+üstü çizili görünür, kırmızı **açık gidecek** uyarısı alır ve gerçek hali
+önizlemede belirir. Yani göndermeden önce hem "ne bulundu" hem "ne gidiyor"
+listesini görüyorsun.
+
+Onaylayınca maskeli hali gider.
 
 **Neden gönderim anı:** elle yazdığın veri yalnızca buradan geçer ve veri tam o
 an gerçekten dışarı çıkar. Alternatif — yazarken metni anında yeniden yazmak —
@@ -48,8 +57,11 @@ müdahaleci (yazarken hiç karışılmaz).
 | **Otomatik** | Sormadan maskeler ve gönderir. Hiç onay istemez. |
 | **Kapalı** | Gönderime karışılmaz. |
 
-**Otomatik mod** senin "onaysız direkt maskelensin" isteğinin karşılığı: hiç
-pencere görmezsin, mesaj maskeli gider, köşede kısa bir bildirim çıkar.
+**Otomatik mod**: hiç pencere görmezsin, mesaj maskeli gider, köşede kısa bir
+bildirim çıkar.
+
+Paneldeki **Ayarlar** araç çubuğundaki uzantı penceresini açar (Chrome 127+);
+desteklenmiyorsa tam sayfa bir sekmeye düşer.
 
 ### 2. Yapıştırma kapısı
 
@@ -134,6 +146,13 @@ origin için dinamik kaydedilir (`chrome.storage.local` → `extraSites`).
   temizlenebilir.
 - Sayaç yalnızca *kaç veri maskelendi* toplamını tutar; içerik saklanmaz.
 - Şifre alanlarına (`input[type=password]`) hiç dokunulmaz.
+- Panel **kapalı** shadow root içinde; sayfa panelde görünen kişisel veriyi
+  okuyamaz. Bir test bunu doğruluyor.
+- Kalıcı depoda (`chrome.storage.local`) yalnızca ayarlar ve sayaç var — bir test
+  orada kişisel veri olmadığını denetliyor.
+- **Tek istisna:** çözülmüş metin panelindeki *Kopyala* düğmesi gerçek değerleri
+  panoya yazar. Bunu sen istiyorsun ve gereklidir, ama pano başka uygulamalara
+  açıktır — ortak bilgisayarda dikkat.
 
 ## Bilinen sınırlar
 
@@ -202,8 +221,8 @@ npm test
 ## Test
 
 ```bash
-npm test        # 243 birim testi (profiller, kapı modları, ayar göçü,
-                # maskeleme stilleri, token round-trip, manifest bütünlüğü)
+npm test        # 252 birim testi (profiller, kapı modları, ayar göçü, maskeleme
+                # stilleri, token round-trip, manifest ve popup bütünlüğü)
 ```
 
 DOM katmanı için gerçek tarayıcı testi (playwright gerektirir, `npm test`'in
@@ -214,12 +233,19 @@ npm i -D playwright && npx playwright install chromium
 npm run e2e                            # başsız: xvfb-run -a node tools/e2e.js
 ```
 
-98 kontrol: gönderim kapısının altı yolu (temiz mesaj geçer, kirli mesaj durur,
+127 kontrol: gönderim kapısının altı yolu (temiz mesaj geçer, kirli mesaj durur,
 maskeli gider, maskesiz gönder, Shift+Enter karışmaz, gönder düğmesi, otomatik
-mod, kapalı mod), yapıştırma kapısı, contenteditable, şifre alanı, üç maskeleme
-stili, site/ana şalter, yazarken rozet, token round-trip, popup "Dene" alanı.
+mod, kapalı mod), gidecek-metin önizlemesinin canlılığı, yapıştırma kapısı,
+contenteditable, şifre alanı, üç maskeleme stili, site/ana şalter, yazarken rozet,
+token round-trip, popup "Dene" alanı ve ayar sayfasının kaydırılabilirliği.
 
-Eklentinin en kırılgan yeri burası ve bu testler geliştirme sırasında üç gerçek
+Ayrı bir **sızıntı denetimi** bölümü var: 13 farklı kişisel veri türü içeren bir
+metin gönderilir ve şunlar tek tek doğrulanır — giden metinde hiçbiri kalmamış,
+önizleme bloğunda hiçbiri yok, sayfa paneli okuyamıyor, kalıcı depoda veri yok
+(yalnızca ayar + sayaç), token haritası oturum belleğinde, konsola hiçbir şey
+basılmamış.
+
+Eklentinin en kırılgan yeri burası ve bu testler geliştirme sırasında dört gerçek
 hata yakaladı — hiçbiri saf mantık testleriyle bulunamazdı (bkz. CHANGELOG).
 
 ## Lisans

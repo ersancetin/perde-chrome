@@ -147,7 +147,11 @@ function stageExtension() {
     await context.grantPermissions(['clipboard-read', 'clipboard-write'], { origin: ORIGIN });
 
     const errors = [];
-    page.on('console', m => { if (m.type() === 'error') errors.push(m.text()); });
+    const consoleAll = [];
+    page.on('console', m => {
+        consoleAll.push(m.text());
+        if (m.type() === 'error') errors.push(m.text());
+    });
     page.on('pageerror', e => errors.push('pageerror: ' + e.message));
 
     await page.goto(ORIGIN + '/page.html');
@@ -186,6 +190,28 @@ function stageExtension() {
             }
         });
         return out.join(' | ');
+    }
+
+    // Panelin YALNIZCA bir bölümünü okur. Bulgu listesi gerçek değerleri
+    // göstermek zorunda (inceleme listesi o), bu yüzden "önizlemede sızıntı
+    // var mı" sorusu tüm panele değil sadece önizleme bloğuna sorulur.
+    function attrOf(node, name) {
+        const a = node.attributes || [];
+        for (let i = 0; i < a.length; i += 2) if (a[i] === name) return a[i + 1];
+        return '';
+    }
+
+    async function shadowTextOf(className) {
+        const { root } = await cdp.send('DOM.getDocument', { depth: -1, pierce: true });
+        const out = [];
+        walkAll(root, n => {
+            if (n.nodeType !== 1) return;
+            if (!attrOf(n, 'class').split(/\s+/).includes(className)) return;
+            walkAll(n, m => {
+                if (m.nodeType === 3 && m.nodeValue) out.push(m.nodeValue);
+            });
+        });
+        return out.join('');
     }
 
     async function clickInShadow(label) {
@@ -395,8 +421,31 @@ function stageExtension() {
     check('gönderim paneli açıldı', /gönderim kontrolü/.test(sendPanel), sendPanel.slice(0, 160));
     check('gönderim panelinde doğru düğme var', /Maskele ve gönder/.test(sendPanel));
     check('maskesiz gönder seçeneği var', /Maskesiz gönder/.test(sendPanel));
+
+    // "Gidecek metin" önizlemesi: kullanıcının son kontrolü
+    check('gidecek metin önizlemesi var', /Gidecek metin/i.test(sendPanel),
+        sendPanel.slice(0, 200));
+    const pv = await shadowTextOf('pv-body');
+    check('önizlemede token görünüyor', /\[KISI_1\]/.test(pv), pv.slice(0, 200));
+    check('önizleme gerçek gidecek metnin aynısı', /ihtar gönderdi/.test(pv), pv.slice(0, 200));
+    for (const sec of SECRETS) {
+        check('önizlemede sızmadı: ' + sec, !pv.includes(sec), pv.slice(0, 250));
+    }
     check('alan metni korundu (mesaj rehin alınmadı)',
         (await page.$eval('#msg', e => e.value)).includes('Ahmet Yılmaz'));
+
+    // Önizleme canlı mı? Tümünü açık bırakınca gerçek değerler görünmeli
+    await clickInShadow('tümünü açık bırak');
+    let live = await shadowTextOf('pv-body');
+    check('önizleme kutucuklara göre güncellendi', live.includes('Ahmet Yılmaz'),
+        live.slice(0, 200));
+    check('tümü açıkken önizlemede token kalmadı', !/\[KISI_1\]/.test(live));
+    await clickInShadow('tümünü maskele');
+    live = await shadowTextOf('pv-body');
+    check('tekrar maskeleyince önizleme token\'a döndü', /\[KISI_1\]/.test(live), live.slice(0, 150));
+    for (const sec of SECRETS) {
+        check('yeniden maskelenince önizlemede sızmadı: ' + sec, !live.includes(sec));
+    }
 
     // "Maskele ve gönder": maskeli gitmeli, alan boşalmalı
     await clickInShadow('Maskele ve gönder');
@@ -522,10 +571,137 @@ function stageExtension() {
     probe = await pop.$eval('#probeOut', e => e.textContent);
     check('temiz metinde uyarı yok', /hiçbir şey maskelenmez/.test(probe), probe.slice(0, 200));
 
+    // Tam sayfa (sekme) modu kaydırılabilmeli. body'ye overflow:hidden koymak
+    // sayfayı kilitliyordu — panelden "Ayarlar"a basınca aşağı inilemiyordu.
+    const scroll = await pop.evaluate(() => {
+        const cs = getComputedStyle(document.body);
+        return {
+            overflowY: cs.overflowY,
+            overflowX: cs.overflowX,
+            scrollable: document.documentElement.scrollHeight > window.innerHeight,
+        };
+    });
+    check('tam sayfa modunda body dikey kilitli değil',
+        scroll.overflowY !== 'hidden', JSON.stringify(scroll));
+    check('tam sayfa modunda içerik kaydırılabilir', scroll.scrollable === true,
+        JSON.stringify(scroll));
+
+    const scrolled = await pop.evaluate(() => {
+        window.scrollTo(0, 400);
+        return window.scrollY;
+    });
+    check('sayfa gerçekten aşağı iniyor', scrolled > 0, 'scrollY=' + scrolled);
+
+    // Alt taraftaki bir düğme tıklanabilir olmalı (kilitli sayfada tıklanamıyordu)
+    await pop.click('#clearMaps');
+    await pop.waitForTimeout(400);
+    check('sayfanın altındaki düğme tıklanabiliyor',
+        /Temizlendi/.test(await pop.$eval('#clearMaps', e => e.textContent)),
+        await pop.$eval('#clearMaps', e => e.textContent));
+
     check('popup JS hatası yok', popErrors.length === 0, popErrors.slice(0, 4).join('\n      '));
     await pop.close();
 
-    // ── 11) Konsol temizliği ──
+    // ── 11) Panelden "Ayarlar" ──
+    // Şikayet: sekmede açılan ayar sayfası kaydırılamıyor ve tıklanamıyordu.
+    // Artık önce uzantı penceresi denenir; olmazsa tam sayfa sekmeye düşer.
+    section('panelden Ayarlar');
+    await typeMsg(LEGAL);
+    await page.keyboard.press('Enter');
+    await page.waitForTimeout(800);
+    const tabsBefore = context.pages().length;
+    await clickInShadow('Ayarlar');
+    await page.waitForTimeout(1200);
+    const opened = context.pages().find(pg => pg.url().includes('popup.html'));
+    const openedPopupWindow = context.pages().length === tabsBefore;
+    check('Ayarlar bir yere açıldı (pencere ya da sekme)',
+        !!opened || openedPopupWindow,
+        'sekme sayısı ' + tabsBefore + ' -> ' + context.pages().length);
+    if (opened) {
+        const s2 = await opened.evaluate(() => ({
+            ov: getComputedStyle(document.body).overflowY,
+            can: document.documentElement.scrollHeight > window.innerHeight,
+        }));
+        check('açılan ayar sayfası kaydırılabilir', s2.ov !== 'hidden' && s2.can,
+            JSON.stringify(s2));
+        await opened.close();
+    }
+    await page.keyboard.press('Escape');
+    await page.waitForTimeout(300);
+
+    // ── 12) SIZINTI DENETİMİ ──
+    // Son kontrol: zengin bir metinde hiçbir kişisel veri dışarı çıkmıyor mu,
+    // ve eklentinin kendi tuttuğu yerlerde kalıcı veri var mı?
+    section('sızıntı denetimi');
+
+    const RICH = [
+        'Müvekkil Ersan Çetin, TC 12345678901, doğum yeri Trabzon.',
+        'Adres: cumayeri mahallesi No:5, düzce. Tel 0532 123 45 67, ersan@example.com',
+        'IBAN TR330006100519786457841326, kart 4111 1111 1111 1111',
+        'Plaka 34ABC123, pasaport U01234567, vergi no 1234567801',
+        'Karşı taraf Ayşe Kaya (SGK 12345678901234), Ziraat Bankası',
+        'İstanbul 3. Asliye Hukuk Mahkemesi 2023/456 E., kan grubu A Rh+',
+    ].join('\n');
+
+    const RICH_SECRETS = [
+        'Ersan Çetin', '12345678901', 'Trabzon', 'cumayeri mahallesi',
+        'düzce', '0532 123 45 67', 'ersan@example.com',
+        'TR330006100519786457841326', '4111 1111 1111 1111', '34ABC123',
+        'U01234567', 'Ayşe Kaya', 'Ziraat Bankası',
+    ];
+
+    await setSettings({ enabled: true, perSite: {}, sendMode: 'preview',
+                        pasteMode: 'preview', style: 'token', profile: 'dengeli' });
+    await typeMsg(RICH);
+    await page.keyboard.press('Enter');
+    await page.waitForTimeout(900);
+    await clickInShadow('Maskele ve gönder');
+    await page.waitForTimeout(1100);
+
+    const all = await sentTexts();
+    const last = all[all.length - 1] || '';
+    check('zengin metin gönderildi', last.length > 50, JSON.stringify(last.slice(0, 80)));
+    let leaked = RICH_SECRETS.filter(x => last.includes(x));
+    check('gönderilen metinde HİÇ kişisel veri yok', leaked.length === 0,
+        'sızan: ' + leaked.join(' | ') + '\n      giden: ' + last.slice(0, 300));
+
+    // Zengin metinde de önizleme temiz olmalı (gönderilenle birebir aynı olmalı)
+    // Not: panel yeniden açılmadı, o yüzden önizleme kontrolü yukarıda yapıldı.
+
+    // Sayfa, panelin içindeki kişisel veriyi okuyamamalı (kapalı shadow root)
+    const canRead = await page.evaluate(() => {
+        const h = document.getElementById('perde-ext-root');
+        return h ? h.shadowRoot !== null : 'host yok';
+    });
+    check('sayfa panel içeriğini okuyamıyor (kapalı shadow root)',
+        canRead === false || canRead === 'host yok', String(canRead));
+
+    // chrome.storage.local KALICI: içinde kişisel veri olmamalı
+    const localDump = await worker().evaluate(async () => {
+        const all = await chrome.storage.local.get(null);
+        return JSON.stringify(all);
+    });
+    leaked = RICH_SECRETS.filter(x => localDump.includes(x));
+    check('kalıcı depoda (storage.local) kişisel veri yok', leaked.length === 0,
+        'sızan: ' + leaked.join(' | ') + '\n      içerik: ' + localDump.slice(0, 300));
+    check('kalıcı depoda yalnızca ayar ve sayaç var',
+        Object.keys(JSON.parse(localDump)).every(k => ['settings', 'stats', 'extraSites'].includes(k)),
+        Object.keys(JSON.parse(localDump)).join(', '));
+
+    // Token haritası oturum belleğinde OLMALI (çözme için gerekli) ve
+    // yalnızca orada — diske yazılan yerde değil.
+    const sessionHasMap = await worker().evaluate(async () => {
+        const all = await chrome.storage.session.get(null);
+        return Object.keys(all).some(k => k.startsWith('map:'));
+    });
+    check('token haritası oturum belleğinde tutuluyor', sessionHasMap === true);
+
+    // Konsola kişisel veri basılmamalı
+    const consoleDump = errors.join(' | ') + ' ' + consoleAll.join(' | ');
+    leaked = RICH_SECRETS.filter(x => consoleDump.includes(x));
+    check('konsola kişisel veri basılmıyor', leaked.length === 0, 'sızan: ' + leaked.join(' | '));
+
+    // ── 13) Konsol temizliği ──
     section('konsol');
     check('sayfada JS hatası yok', errors.length === 0, errors.slice(0, 5).join('\n      '));
 

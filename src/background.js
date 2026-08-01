@@ -93,8 +93,7 @@ chrome.runtime.onMessage.addListener((msg, sender, respond) => {
     }
 
     if (msg.type === 'perde:open-options') {
-        chrome.tabs.create({ url: chrome.runtime.getURL('src/popup.html?full=1') });
-        respond({ ok: true });
+        openSettings(sender).then(() => respond({ ok: true }));
         return true;
     }
 
@@ -103,6 +102,23 @@ chrome.runtime.onMessage.addListener((msg, sender, respond) => {
         return true;
     }
 });
+
+// ─── Ayarları aç ─────────────────────────────────────────────────────────────
+//
+// Tercih edilen yol araç çubuğundaki uzantı penceresini açmak: kullanıcı zaten
+// oradaki ayarları tanıyor ve sekme değiştirmek gerekmiyor. openPopup Chrome
+// 127+ ve her bağlamda çağrılamıyor, o yüzden tam sayfa sekmeye düşüyoruz.
+async function openSettings(sender) {
+    const tabId = sender && sender.tab && sender.tab.id;
+    try {
+        if (chrome.action && typeof chrome.action.openPopup === 'function') {
+            await chrome.action.openPopup(tabId != null ? { tabId } : undefined);
+            return;
+        }
+    } catch (_) { /* desteklenmiyor ya da bu bağlamda izin yok */ }
+    await chrome.tabs.create({ url: chrome.runtime.getURL('src/popup.html?full=1') })
+        .catch(() => {});
+}
 
 // ─── Token haritası (oturum belleği) ─────────────────────────────────────────
 

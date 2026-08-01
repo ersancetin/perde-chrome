@@ -1,5 +1,44 @@
 # Changelog
 
+## [0.3.1] — 2026-08-01
+
+### Eklendi — panelde "gidecek metin" önizlemesi
+Panel bulguları listeliyordu ama **sonucu** göstermiyordu: kullanıcı "ne bulundu"
+görüyor, "ne gidiyor" görmüyordu. Artık listenin altında katlanabilir bir blok
+var ve tam olarak gönderilecek/yapıştırılacak metni gösteriyor. Bir satırın
+işaretini kaldırdığın anda yeniden hesaplanıyor, yani maskeyi kaldırmanın sonucu
+anında görünüyor. Bağlama göre başlık değişiyor: *Gidecek metin* / *Yapıştırılacak
+metin* / *Alana yazılacak metin*.
+
+### Düzeltildi — ayar sayfası kaydırılamıyor ve tıklanamıyordu
+Panelden **Ayarlar**'a basınca açılan tam sayfa görünümde `body.full` kuralı
+`overflow: hidden` içeriyordu (yuvarlak köşeleri kırpmak için). Bu sayfayı
+kilitliyordu: aşağı inilemiyor, alttaki düğmelere tıklanamıyordu. Köşe
+yuvarlaması artık başlık ve altlığa ayrı ayrı uygulanıyor.
+
+Ayrıca **Ayarlar** artık öncelikle araç çubuğundaki uzantı penceresini açıyor
+(`chrome.action.openPopup`, Chrome 127+) — kullanıcı zaten o arayüzü tanıyor ve
+sekme değiştirmek gerekmiyor. Desteklenmediği yerde tam sayfa sekmeye düşüyor.
+İki koruma testi eklendi: `body.full` kuralında `overflow:hidden` olmadığı birim
+testiyle, sayfanın gerçekten kaydırıldığı ve alttaki düğmenin tıklanabildiği
+tarayıcı testiyle kilitlendi.
+
+### Eklendi — sızıntı denetimi (kalıcı test)
+"İçinde kişisel veri bırakma" kontrolü artık tek seferlik bir gözden geçirme
+değil, testin parçası. 13 farklı veri türü (isim, TC, doğum yeri, adres, telefon,
+e-posta, IBAN, kart, plaka, pasaport, vergi no, SGK, kurum) içeren bir metin
+gönderilip şunlar doğrulanıyor:
+- giden metinde bunların **hiçbiri** kalmıyor,
+- "gidecek metin" önizlemesinde hiçbiri yok (bulgu listesi gerçek değerleri
+  göstermek zorunda — inceleme listesi o — ama önizleme temiz),
+- sayfa paneli okuyamıyor (kapalı shadow root, isolated world),
+- kalıcı depoda (`storage.local`) kişisel veri yok; yalnızca `settings`, `stats`,
+  `extraSites` anahtarları var,
+- token haritası yalnızca oturum belleğinde,
+- konsola hiçbir kişisel veri basılmıyor.
+
+Birim testleri 243 → **252**, tarayıcı testi 98 → **127**.
+
 ## [0.3.0] — 2026-08-01
 
 perde-web deposundan ayrı, bağımsız depo olarak ilk sürüm. Bu sürümün ana
