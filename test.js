@@ -587,6 +587,26 @@ section('arayüz metinlerinde tire yok');
     for (const f of files) {
         check(f + ' içinde "asıl kapı" jargonu yok', !read(f).includes('asıl kapı'));
     }
+
+    // Belgelerde de tire kullanılmıyor (kullanıcı isteği). Kod blokları hariç:
+    // orada ASCII çizim ve komut çıktısı olabiliyor.
+    for (const doc of ['README.md', 'CHANGELOG.md']) {
+        const text = read(doc).replace(/```[\s\S]*?```/g, '');
+        const hits = [];
+        text.split('\n').forEach((line, i) => {
+            // Madde işareti olarak satır başındaki "- " markdown, tire değil
+            const body = line.replace(/^\s*[-*]\s/, '');
+            if (/[—–]/.test(body) || / - /.test(body)) hits.push((i + 1) + ': ' + body.slice(0, 60));
+        });
+        check(doc + ' içinde tire yok', hits.length === 0, hits.slice(0, 4).join('\n      '));
+    }
+
+    // "kapı" metaforu belgelerde de bırakılmadı (alıntılar hariç)
+    for (const doc of ['README.md']) {
+        check(doc + ' içinde "kapısı/kapıları" kalmadı',
+            !/kapı(sı|ları|nın|dan|ya)?\b/.test(read(doc).replace(/```[\s\S]*?```/g, '')),
+            (read(doc).match(/.{0,50}kapı.{0,30}/) || [''])[0]);
+    }
 }
 
 // ─────────────────────────────────────────────────────────────────────────────
