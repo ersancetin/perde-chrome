@@ -1,5 +1,6 @@
 // ÜRETİLMİŞ DOSYA — elle düzenlemeyin.
-// Kaynak: <repo kökü>/dictionaries.js  (npm run build:ext ile kopyalanır)
+// Kaynak: ersancetin/perde-web/dictionaries.js
+// Bu depoda "npm run sync-engine" ile güncellenir.
 // Perde Web v3 - Turkish Dictionaries & Gazetteers
 
 // ============================================================

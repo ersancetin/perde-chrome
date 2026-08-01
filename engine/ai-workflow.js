@@ -1,5 +1,6 @@
 // ÜRETİLMİŞ DOSYA — elle düzenlemeyin.
-// Kaynak: <repo kökü>/ai-workflow.js  (npm run build:ext ile kopyalanır)
+// Kaynak: ersancetin/perde-web/ai-workflow.js
+// Bu depoda "npm run sync-engine" ile güncellenir.
 // Perde Web - AI İş Akışı (geri-döndürülebilir takma adlandırma)
 // DOM'a bağlı değildir; saf fonksiyonlardan oluşur ve birim testlerle kapsanır.
 // app.js bu fonksiyonları çağırır; ters harita (token -> gerçek değer) yalnızca

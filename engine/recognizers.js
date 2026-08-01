@@ -1,5 +1,6 @@
 // ÜRETİLMİŞ DOSYA — elle düzenlemeyin.
-// Kaynak: <repo kökü>/recognizers.js  (npm run build:ext ile kopyalanır)
+// Kaynak: ersancetin/perde-web/recognizers.js
+// Bu depoda "npm run sync-engine" ile güncellenir.
 // Perde Web - PII Recognizers
 // Ported from Microsoft Presidio's predefined recognizers
 // Implements: base scores, context enhancement, validation/invalidation, score threshold
