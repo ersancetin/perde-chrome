@@ -1,6 +1,6 @@
 {
   "name": "perde-chrome",
-  "version": "0.3.2",
+  "version": "0.3.3",
   "description": "Chrome eklentisi: yapay zeka sitelerine yazdığınız/yapıştırdığınız kişisel verileri tarayıcıdan çıkmadan maskeler",
   "private": true,
   "scripts": {

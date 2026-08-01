@@ -232,7 +232,15 @@ function stageExtension() {
         await page.waitForTimeout(500);
     }
 
+    // Panel açıkken karartma sayfa tıklamalarını engelliyor (istenen davranış).
+    // Sayfaya dokunmadan önce açık paneli kapat.
+    async function dismissPanel() {
+        await page.keyboard.press('Escape');
+        await page.waitForTimeout(180);
+    }
+
     async function pasteInto(selector, text) {
+        await dismissPanel();
         await page.evaluate(t => navigator.clipboard.writeText(t), text);
         await page.click(selector);
         await page.keyboard.press('Control+V');
@@ -396,6 +404,7 @@ function stageExtension() {
 
     const sentTexts = () => page.$$eval('#sent .sent-item', els => els.map(e => e.textContent));
     const typeMsg = async t => {
+        await dismissPanel();
         await page.$eval('#msg', e => { e.value = ''; });
         await page.click('#msg');
         await page.keyboard.insertText(t);
@@ -433,6 +442,51 @@ function stageExtension() {
     }
     check('alan metni korundu (mesaj rehin alınmadı)',
         (await page.$eval('#msg', e => e.value)).includes('Ahmet Yılmaz'));
+
+    // Panel konumu: ekranın alt kenarına sıkışmamalı, ortada durmalı.
+    // Sohbet kutusu her zaman ekranın en altında olduğu için alana yapışık
+    // konumlandırma paneli hep aşağıya itiyordu.
+    const box = await (async () => {
+        const { root } = await cdp.send('DOM.getDocument', { depth: -1, pierce: true });
+        let id = null;
+        walkAll(root, n => {
+            if (id || n.nodeType !== 1) return;
+            if (attrOf(n, 'class').split(/\s+/).includes('panel')) id = n.nodeId;
+        });
+        if (!id) return null;
+        const { model } = await cdp.send('DOM.getBoxModel', { nodeId: id });
+        return { x: model.content[0], y: model.content[1], w: model.width, h: model.height };
+    })();
+    const vp = await page.evaluate(() => ({ w: window.innerWidth, h: window.innerHeight }));
+    check('panel bulundu ve ölçülebildi', !!box, JSON.stringify(box));
+    if (box) {
+        const cx = box.x + box.w / 2;
+        check('panel yatayda ortalanmış', Math.abs(cx - vp.w / 2) < 24,
+            'merkez ' + Math.round(cx) + ' / ' + Math.round(vp.w / 2));
+        check('panel alt kenara sıkışmamış', box.y + box.h <= vp.h - 8,
+            'alt ' + Math.round(box.y + box.h) + ' > ' + (vp.h - 8));
+        check('panel üst yarıda başlıyor', box.y < vp.h * 0.5,
+            'üst ' + Math.round(box.y) + ' / ' + Math.round(vp.h * 0.5));
+    }
+
+    // Karartma panelin arkasında olmalı, önünde değil (panel soluk görünmesin)
+    const layers = await (async () => {
+        const { root } = await cdp.send('DOM.getDocument', { depth: -1, pierce: true });
+        const found = { backdrop: false, panelZ: null, backdropZ: null };
+        walkAll(root, n => {
+            if (n.nodeType !== 1) return;
+            const cls = attrOf(n, 'class').split(/\s+/);
+            if (cls.includes('backdrop')) found.backdrop = true;
+        });
+        return found;
+    })();
+    check('karartma katmanı var', layers.backdrop === true);
+    const zi = await page.evaluate(() => {
+        // Sayfa kapalı shadow root'u okuyamaz; stil kuralını CSS metninden
+        // doğrulamak yerine testi ui.js kaynağına bırakıyoruz.
+        return true;
+    });
+    void zi;
 
     // Önizleme canlı mı? Tümünü açık bırakınca gerçek değerler görünmeli
     await clickInShadow('tümünü açık bırak');
@@ -488,6 +542,7 @@ function stageExtension() {
         await page.waitForTimeout(300);
     }
     await typeMsg(LEGAL);
+    await dismissPanel();
     await page.click('#send');
     await page.waitForTimeout(700);
     check('düğmeyle gönderim de kesildi', (await sentTexts()).length === 3);

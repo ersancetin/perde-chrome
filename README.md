@@ -4,7 +4,7 @@ Yapay zeka sitelerine **yazdığın ve yapıştırdığın kişisel verileri, ta
 çıkmadan** maskeler. Tespit motoru [perde-web](https://github.com/ersancetin/perde-web)
 ile aynı. Hiçbir şey sunucuya gitmez, ağ isteği yok.
 
-> **Durum:** çalışan prototip (v0.3.2). Chrome Web Store'a yüklenmedi, elle
+> **Durum:** çalışan prototip (v0.3.3). Chrome Web Store'a yüklenmedi, elle
 > "paketlenmemiş öğe" olarak kurulur. Aşağıdaki **Bilinen sınırlar** bölümünü
 > okumadan güvenme.
 
@@ -41,6 +41,9 @@ ne maskeleneceğini gösteren tek bir pencere açılır:
 ```
 
 Yukarıdaki veriler kurgusaldır.
+
+Panel ekranın ortasında, hafif karartılmış bir arka planla açılır. Sohbet kutusu
+her zaman ekranın en altında olduğu için panel eskiden alt kenara sıkışıyordu.
 
 **Gidecek metin** bloğu son kontrolün: yapay zekâya tam olarak ne ulaşacağını
 gösterir. Bir satırın işaretini kaldırdığın anda blok yeniden hesaplanır. O veri
@@ -198,6 +201,9 @@ origin için dinamik kaydedilir (`chrome.storage.local` → `extraSites`).
 * Panel konumu açıldığı anda sabitlenir. Sayfa kaydırılırsa panel yerinde kalır
   (bilerek: akan bir sohbette panelin kaybolmaması daha önemli). Yalnızca alana
   yapışık rozet kaydırmada kapanır.
+* Panel açıkken arka plandaki karartma sayfa tıklamalarını engeller. Bu bilinçli:
+  panel bir karar bekliyor ve o sırada sitenin gönder düğmesine kazara basılmasın.
+  Karartmaya tıklamak ya da <kbd>Esc</kbd> paneli kapatır; metin alanda kalır.
 
 ## Mimari
 
@@ -240,7 +246,7 @@ npm test
 npm test
 ```
 
-266 birim testi: profiller, koruma modları, ayar göçü, maskeleme stilleri, token
+275 birim testi: profiller, koruma modları, ayar göçü, maskeleme stilleri, token
 round-trip, manifest ve popup bütünlüğü, arayüz metinlerinde tire olmadığı.
 
 DOM katmanı için gerçek tarayıcı testi (playwright gerektirir, `npm test`'in
@@ -251,12 +257,13 @@ npm i -D playwright && npx playwright install chromium
 npm run e2e                            # başsız: xvfb-run -a node tools/e2e.js
 ```
 
-146 kontrol: gönderim korumasının altı yolu (temiz mesaj geçer, kirli mesaj
+151 kontrol: gönderim korumasının altı yolu (temiz mesaj geçer, kirli mesaj
 durur, maskeli gider, maskesiz gönder, Shift+Enter karışmaz, gönder düğmesi,
 otomatik mod, kapalı mod), gidecek metin önizlemesinin canlılığı, yapıştırma
 koruması, contenteditable, şifre alanı, üç maskeleme stili, site ve ana şalter,
 yazarken rozet, token round-trip, sağ tık menüsünün iki komutu, panel içi
-ayarlar, popup "Dene" alanı, ayar sayfasının kaydırılabilirliği.
+ayarlar, popup "Dene" alanı, ayar sayfasının kaydırılabilirliği, panelin ekranda
+ortalanmış ve alt kenara sıkışmamış olması.
 
 Ayrı bir **sızıntı denetimi** bölümü var. 13 farklı kişisel veri türü içeren bir
 metin gönderilir ve şunlar tek tek doğrulanır: giden metinde hiçbiri kalmamış,

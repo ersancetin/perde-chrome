@@ -1,5 +1,29 @@
 # Changelog
 
+## [0.3.3] 2026-08-01
+
+### Değişti: panel ekranın ortasında açılıyor
+
+Panel hedef alanın yakınına konumlanıyordu. Mantıklı görünüyordu ama sohbet
+kutusu her zaman ekranın en altında olduğu için panel sürekli alt kenara
+sıkışıyordu ve okumak zorlaşıyordu. Karar panelleri (yapıştırma, gönderim, alan
+kontrolü) artık ekranın ortasında, dikeyde biraz üstte açılıyor. Alana yapışık
+rozet eskisi gibi alanın yanında kalıyor, çünkü orada olması gerekiyor.
+
+Arkasına hafif bir karartma eklendi. İki işi var: panelin bir karar penceresi
+olduğunu görünür kılmak ve panel açıkken sitenin gönder düğmesine kazara
+basılmasını engellemek. Karartmaya tıklamak paneli kapatır, metin alanda kalır.
+
+Karartma katmanı ilk denemede panelin **üstüne** boyanıyordu ve paneli soluk
+gösteriyordu: konumlanmış bir öğe, DOM sırası ne olursa olsun statik olanın
+üzerine çizilir. Panele `position: relative` ve `z-index` verilerek düzeltildi.
+
+Dört yeni tarayıcı testi panelin gerçek koordinatlarını CDP ile ölçüyor: yatayda
+ortalanmış mı, alt kenara sıkışmış mı, üst yarıda başlıyor mu, karartma katmanı
+var mı. Birim testleri de kaynaktaki yığın sırası kuralını denetliyor.
+
+Birim testleri 269'dan **275**'e, tarayıcı testi 146'dan **151**'e çıktı.
+
 ## [0.3.2] 2026-08-01
 
 ### Düzeltildi: sağ tık menüsündeki iki komut çalışmıyordu

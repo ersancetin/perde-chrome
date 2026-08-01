@@ -9,6 +9,18 @@
 const PERDE_UI_CSS = `
 :host { all: initial; }
 * { margin: 0; padding: 0; box-sizing: border-box; }
+/* Karartma tüm ekranı kaplar; wrap sabit konumlu olduğu için ayrı katman. */
+/* z-index şart: backdrop konumlanmış, panel statik. Sırası ne olursa olsun
+   konumlanmış öğe statik olanın ÜSTÜNE boyanır ve paneli soluklaştırırdı. */
+.backdrop {
+  position: fixed; inset: 0; z-index: 0;
+  background: rgba(26, 25, 23, 0.32);
+  backdrop-filter: blur(1.5px);
+  animation: perde-fade .16s ease-out;
+}
+@keyframes perde-fade { from { opacity: 0; } to { opacity: 1; } }
+@media (prefers-reduced-motion: reduce) { .backdrop { animation: none; } }
+
 .wrap {
   position: fixed; z-index: 2147483647;
   font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', system-ui, sans-serif;
@@ -31,6 +43,7 @@ const PERDE_UI_CSS = `
 
 /* ─── Panel ─── */
 .panel {
+  position: relative; z-index: 1;
   width: 420px; max-width: calc(100vw - 24px);
   background: #fff; border-radius: 14px;
   box-shadow: 0 16px 48px rgba(0,0,0,0.20), 0 2px 8px rgba(0,0,0,0.08),
@@ -228,6 +241,7 @@ button.b.risky:hover { background: #fdf0ee; border-color: #d9b8b1; }
 
 /* ─── Kısa bildirim (sessiz mod) ─── */
 .toast {
+  position: relative; z-index: 1;
   display: flex; align-items: center; gap: 9px;
   background: #1a1917; color: #fff;
   padding: 10px 14px; border-radius: 10px;
@@ -323,6 +337,31 @@ const PerdeUI = (() => {
     function centerBottom(w, h) {
         wrap.style.top = Math.max(8, window.innerHeight - h - 24) + 'px';
         wrap.style.left = Math.max(8, Math.round((window.innerWidth - w) / 2)) + 'px';
+    }
+
+    // Karar panelleri (yapıştırma, gönderim, alan kontrolü) ekranın ortasına
+    // konur. Alana yapıştırmak mantıklı görünüyordu ama sohbet kutusu ekranın
+    // en altında olduğu için panel hep alt kenara sıkışıyordu. Ortada durması
+    // hem daha okunur hem de bir karar penceresi gibi duruyor.
+    function centerViewport(w, h) {
+        const pad = 12;
+        const top = Math.max(pad, Math.round((window.innerHeight - h) * 0.38));
+        const left = Math.max(pad, Math.round((window.innerWidth - w) / 2));
+        wrap.style.top = Math.min(top, Math.max(pad, window.innerHeight - h - pad)) + 'px';
+        wrap.style.left = left + 'px';
+    }
+
+    // Karartma: panel açıkken sayfaya kazara tıklamayı engelliyor ve panelin
+    // bir karar penceresi olduğunu görünür kılıyor.
+    function addBackdrop(onDismiss) {
+        const b = document.createElement('div');
+        b.className = 'backdrop';
+        b.addEventListener('mousedown', e => { e.preventDefault(); e.stopPropagation(); });
+        b.addEventListener('click', e => {
+            e.preventDefault(); e.stopPropagation();
+            if (onDismiss) onDismiss();
+        });
+        wrap.appendChild(b);
     }
 
     // ── Yazarken rozet ──
@@ -568,9 +607,11 @@ const PerdeUI = (() => {
             }
         });
 
+        // Karartma panelin ARKASINA girmeli: önce ekle.
+        addBackdrop(() => { hide(); if (opts.onClose) opts.onClose(); });
         wrap.appendChild(p);
         const h = Math.min(p.offsetHeight || 340, Math.round(window.innerHeight * 0.78));
-        placeNear(opts.anchorEl, 420, h);
+        centerViewport(420, h);
         onDismiss = opts.onCancel ? () => { hide(); if (opts.onClose) opts.onClose(); } : null;
         return p;
     }
@@ -624,9 +665,10 @@ const PerdeUI = (() => {
             if (act === 'close') hide();
             else if (act === 'copy') { onCopy(result.text); hide(); }
         });
+        addBackdrop(() => hide());
         wrap.appendChild(p);
         const h = Math.min(p.offsetHeight || 380, Math.round(window.innerHeight * 0.78));
-        centerBottom(420, h);
+        centerViewport(420, h);
     }
 
     function dismissOutside() { if (onDismiss) onDismiss(); else hide(); }

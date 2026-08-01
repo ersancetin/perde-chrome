@@ -544,6 +544,29 @@ section('manifest.json bütünlüğü');
 }
 
 // ─────────────────────────────────────────────────────────────────────────────
+section('panel yerleşimi');
+
+{
+    const ui = read('src/ui.js');
+    // Karar panelleri ekran ortasına konur; alana yapışık konumlandırma
+    // paneli sohbet kutusunun yanında alt kenara sıkıştırıyordu.
+    check('karar paneli ekran ortasına konuyor', ui.includes('centerViewport(420'),
+        'centerViewport çağrısı yok');
+    check('rozet hâlâ alana yapışık', /placeNear\(anchorEl, 190/.test(ui));
+
+    // Karartma konumlanmış, panel statik: z-index olmadan karartma panelin
+    // üstüne boyanıyor ve panel soluk görünüyor.
+    const backdropRule = (ui.match(/\.backdrop\s*\{[^}]*\}/) || [''])[0];
+    const panelRule = (ui.match(/\.panel\s*\{[^}]*\}/) || [''])[0];
+    check('karartma kuralında z-index var', /z-index/.test(backdropRule), backdropRule);
+    check('panel kuralında z-index var', /z-index/.test(panelRule), panelRule);
+    check('panel karartmanın üstünde', /z-index:\s*1/.test(panelRule) &&
+        /z-index:\s*0/.test(backdropRule), panelRule + ' | ' + backdropRule);
+    check('panel konumlandırılmış (z-index etkili olsun)',
+        /position:\s*relative/.test(panelRule), panelRule);
+}
+
+// ─────────────────────────────────────────────────────────────────────────────
 section('arayüz metinlerinde tire yok');
 
 {
