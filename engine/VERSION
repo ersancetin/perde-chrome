@@ -1,0 +1,4 @@
+Motor dosyaları ersancetin/perde-web deposundan kopyalanmıştır.
+Kaynak commit: 3cb4e302af53657bc41f97d3a549a122847a8e69
+Kopyalanma tarihi: 2026-08-01
+Güncellemek için: npm run sync-engine  (bkz. tools/sync-engine.js)

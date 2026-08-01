@@ -1,0 +1,70 @@
+# Changelog
+
+## [0.3.0] — 2026-08-01
+
+perde-web deposundan ayrı, bağımsız depo olarak ilk sürüm. Bu sürümün ana
+konusu **gönderim kapısı**: verinin dışarı çıktığı asıl anı yakalamak.
+
+### Eklendi — gönderim kapısı (asıl kapı)
+
+<kbd>Enter</kbd> ve tanıdığı gönder düğmeleri artık denetleniyor. Kirli bir
+mesaj göndermeye çalışıldığında gönderim durur ve tek bir panelde ne
+maskeleneceği gösterilir; onaylayınca maskeli gider. Üç mod: **önce sor**
+(varsayılan, en güvenli), **otomatik** (hiç sormaz — maskeler ve gönderir),
+**kapalı**.
+
+Neden yazma anında değil de gönderim anında: elle yazılan veri yalnızca
+gönderimden geçer ve veri tam o an dışarı çıkar. Yazarken metni yeniden yazmak
+imleci kaydırır ve ProseMirror/Lexical durumunu bozar. Gönderim kapısı hem daha
+güvenli (hiçbir şey kapıdan geçmeden çıkamaz) hem daha az müdahaleci.
+
+Kullanıcının mesajını rehin almamak için tasarlandı:
+- Analiz `preventDefault`'tan **önce** ve senkron çalışır — metin temizse veya
+  motor hata verirse gönderim hiç kesilmez.
+- Gönderimi yeniden tetiklemek üç kademeli: gerçek gönder düğmesini bul ve
+  tıkla → `form.requestSubmit()` → sentetik `Enter`. Hiçbiri tutmazsa maskeli
+  metin alanda bekler ve "göndermek için Enter'a bas" bildirimi çıkar.
+- `Shift+Enter` (yeni satır), `Alt+Enter` ve IME/ölü tuş bileşimi (`isComposing`,
+  `keyCode 229`) hiç yakalanmaz — Türkçe klavyede yazımı bozmaz.
+- Kendi programatik gönderimimiz tek seferlik bir bayrakla atlanır, sonsuz
+  döngü olmaz.
+
+### Değişti — ayarlar iki ayrı kapı oldu
+
+Tek `mode` alanı `pasteMode` (yapıştırma) ve `sendMode` (gönderim) olarak
+ayrıldı; her ikisinin de **kapalı** seçeneği var. Popup'ta üstte bir **koruma
+şeridi** hangi kapıların açık olduğunu tek bakışta söylüyor ve ikisi de
+kapalıysa bunu açıkça yazıyor ("hiçbir şey denetlenmiyor"). Gönderim kapısı
+listede önce ve "asıl kapı" etiketli.
+
+Eski `mode` ayarı `pasteMode`'a taşınır. Gönderim kapısı yeni olduğu için eski
+kurulumlarda tanımsız gelir ve **en güvenli değerle açılır** — sessizce kapalı
+kalmaz; bir test bunu garanti ediyor.
+
+### Değişti — panel gönderim diline uyarlandı
+
+Panel üç bağlamı ayırt ediyor: yapıştırma / **gönderim** / alan kontrolü.
+Gönderim modunda düğmeler "Maskele ve gönder" ve "Maskesiz gönder"; ikincisi
+kırmızı çerçeveli, çünkü veri gerçekten dışarı çıkıyor ve kazara tıklanacak bir
+düğme gibi görünmemeli. Uyarı metni de gönderimde "yapay zekâya ulaşır" diyor.
+
+### Test
+
+Birim testleri **243** (kapı modları, ayar göçü, koruma özeti, profiller,
+maskeleme stilleri, token round-trip, manifest bütünlüğü). Gerçek Chromium
+testi **98 kontrol** — gönderim kapısının altı yolu ayrı ayrı doğrulanıyor.
+
+### Devralınan geçmiş
+
+Bu eklenti perde-web deposunda `extension/` altında geliştirildi; oradaki
+CHANGELOG v0.1.0 ve v0.2.0 kayıtlarını içeriyor. Geliştirme sırasında gerçek
+tarayıcı testinin yakaladığı, saf mantık testleriyle bulunamayacak hatalar:
+- her kaydırma açık paneli siliyordu (YZ siteleri cevap akarken sürekli
+  kaydırıyor — panel okunmadan kaybolurdu),
+- bekleyen yazma-taraması zamanlayıcısı o arada açılmış paneli yok ediyordu,
+- `minLength` varsayılanı 12'ydi ve motorun yakaladığı çıplak telefon (11
+  karakter) ile kısa e-postayı (6) hiç bakmadan geçiyordu.
+
+Ayrıca varsayılan profil yer adlarını maskelemiyordu ve adı "Güvenli"ydi —
+bir gizlilik aracında en dar ayar en güven verici adı taşımamalı. Profiller
+`dar ⊂ dengeli ⊂ tumu` olarak yeniden adlandırıldı, varsayılan `dengeli`.

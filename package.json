@@ -1,0 +1,13 @@
+{
+  "name": "perde-chrome",
+  "version": "0.3.0",
+  "description": "Chrome eklentisi: yapay zeka sitelerine yazdığınız/yapıştırdığınız kişisel verileri tarayıcıdan çıkmadan maskeler",
+  "private": true,
+  "scripts": {
+    "test": "node test.js",
+    "e2e": "node tools/e2e.js",
+    "icons": "node tools/make-icons.js",
+    "sync-engine": "node tools/sync-engine.js"
+  },
+  "license": "MIT"
+}

@@ -1,0 +1,33 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+    branches: [main]
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '20'
+
+      - name: Birim testleri
+        run: npm test
+
+      - name: Motor kopyası perde-web ile aynı mı?
+        run: |
+          # engine/ commit'li bir kopya. perde-web'de motor değiştiyse burada
+          # farkı görünür kılıyoruz — CI'ı düşürmüyor, çünkü kopyayı bilerek
+          # gecikmeli güncelliyor olabiliriz.
+          git clone --depth 1 https://github.com/ersancetin/perde-web /tmp/perde-web
+          for f in dictionaries.js recognizers.js ner-engine.js ai-workflow.js; do
+            if ! diff -q <(tail -n +4 "engine/$f") "/tmp/perde-web/$f" >/dev/null 2>&1; then
+              echo "::warning file=engine/$f::engine/$f perde-web ile aynı değil — 'npm run sync-engine' gerekebilir"
+            else
+              echo "engine/$f güncel"
+            fi
+          done
