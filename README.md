@@ -4,7 +4,7 @@ Yapay zeka sitelerine **yazdığın ve yapıştırdığın kişisel verileri, ta
 çıkmadan** maskeler. Tespit motoru [perde-web](https://github.com/ersancetin/perde-web)
 ile aynı. Hiçbir şey sunucuya gitmez, ağ isteği yok.
 
-> **Durum:** çalışan prototip (v0.3.3). Chrome Web Store'a yüklenmedi, elle
+> **Durum:** çalışan prototip (v0.3.4). Chrome Web Store'a yüklenmedi, elle
 > "paketlenmemiş öğe" olarak kurulur. Aşağıdaki **Bilinen sınırlar** bölümünü
 > okumadan güvenme.
 
@@ -177,6 +177,12 @@ origin için dinamik kaydedilir (`chrome.storage.local` → `extraSites`).
   kendin de gözden geçir.
 * **Maskelemek anonimleştirmek değildir.** İsimler maskeli olsa bile olayın
   anlatısı kişiyi tanınabilir kılabilir. Bu araç KVKK uyumluluğu garanti etmez.
+* **Olay yakalama `window` üzerinde ve capture fazında, content script
+  `document_start` ile yükleniyor.** ChatGPT gibi editörler Enter'ı
+  `window` + capture fazında yakalayıp `stopImmediatePropagation` çağırıyor;
+  dinleyici `document` üzerinde olduğunda sıra hiç gelmiyor ve mesaj
+  maskelenmeden gidiyor. Aynı hedef ve fazda sıralama kayıt sırasına göre
+  olduğu için sayfanın kendi betiğinden önce kaydolmak gerekiyor.
 * **Gönderim koruması Enter ve tanıdığı gönder düğmelerini kapsar.** Düğme
   eşleştirmesi `data-testid`, `aria-label` ve `type=submit` kalıplarına bakar;
   tanımadığı bir düğmeye karışmaz. Bir site arayüzünü değiştirirse o yol
@@ -246,7 +252,7 @@ npm test
 npm test
 ```
 
-275 birim testi: profiller, koruma modları, ayar göçü, maskeleme stilleri, token
+285 birim testi: profiller, koruma modları, ayar göçü, maskeleme stilleri, token
 round-trip, manifest ve popup bütünlüğü, arayüz metinlerinde tire olmadığı.
 
 DOM katmanı için gerçek tarayıcı testi (playwright gerektirir, `npm test`'in
@@ -257,13 +263,14 @@ npm i -D playwright && npx playwright install chromium
 npm run e2e                            # başsız: xvfb-run -a node tools/e2e.js
 ```
 
-151 kontrol: gönderim korumasının altı yolu (temiz mesaj geçer, kirli mesaj
+162 kontrol: gönderim korumasının altı yolu (temiz mesaj geçer, kirli mesaj
 durur, maskeli gider, maskesiz gönder, Shift+Enter karışmaz, gönder düğmesi,
 otomatik mod, kapalı mod), gidecek metin önizlemesinin canlılığı, yapıştırma
 koruması, contenteditable, şifre alanı, üç maskeleme stili, site ve ana şalter,
 yazarken rozet, token round-trip, sağ tık menüsünün iki komutu, panel içi
 ayarlar, popup "Dene" alanı, ayar sayfasının kaydırılabilirliği, panelin ekranda
-ortalanmış ve alt kenara sıkışmamış olması.
+ortalanmış ve alt kenara sıkışmamış olması, **olayı tüketen editörde** (ChatGPT
+davranışı) gönderimin yine kesilmesi.
 
 Ayrı bir **sızıntı denetimi** bölümü var. 13 farklı kişisel veri türü içeren bir
 metin gönderilir ve şunlar tek tek doğrulanır: giden metinde hiçbiri kalmamış,

@@ -1,5 +1,40 @@
 # Changelog
 
+## [0.3.4] 2026-08-01
+
+### Düzeltildi: olayı tüketen editörlerde gönderim koruması hiç devreye girmiyordu
+
+Bu sürümün tek konusu bu ve ciddi bir sızıntı yoluydu.
+
+ChatGPT gibi editörler Enter'ı `window` üzerinde **capture** fazında yakalayıp
+`stopImmediatePropagation()` çağırıyor. Dinleyicilerimiz `document` üzerindeydi;
+document capture, window capture'dan **sonra** çalıştığı için sıra bize hiç
+gelmiyordu. Sonuç: gönderim kesilmiyor, panel açılmıyor ve mesaj **maskelenmeden**
+gidiyordu.
+
+İki değişiklik gerekti:
+
+* Bütün dinleyiciler (`keydown`, `click`, `paste`, `input`, `contextmenu`) artık
+  `document` yerine `window` üzerinde ve capture fazında.
+* Content script `document_idle` yerine `document_start` ile yükleniyor. Aynı hedef
+  ve fazdaki sıralama **kayıt sırasına** göre olduğu için sayfanın kendi betiğinden
+  önce kaydolmak şart.
+
+Bu koşulu birebir kuran bir test sayfası eklendi: `window` + capture'da Enter'ı
+tüketen bir contenteditable ve gönder düğmesi. Düzeltmeden önce bu sayfada mesaj
+maskelenmeden gidiyordu, şimdi kesiliyor. Birim testleri de dinleyicilerin
+`window` üzerinde olduğunu ve `run_at` değerinin `document_start` kaldığını
+denetliyor.
+
+### Düzeltildi: gönder düğmesi başka bir yazma alanına ait olabiliyordu
+
+`findSendButton` yukarı doğru çıkarken her seviyede ilk uygun düğmeyi alıyordu.
+Sayfada birden fazla yazma alanı varsa gövde seviyesinde tüm düğmeler görünür
+oluyor ve başka bir kutunun gönder düğmesine basılabiliyordu. Artık her seviyede
+adaylar toplanıp **görsel olarak en yakın** olan seçiliyor.
+
+Birim testleri 275'ten **285**'e, tarayıcı testi 151'den **162**'ye çıktı.
+
 ## [0.3.3] 2026-08-01
 
 ### Değişti: panel ekranın ortasında açılıyor

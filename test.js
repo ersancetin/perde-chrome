@@ -544,6 +544,35 @@ section('manifest.json bütünlüğü');
 }
 
 // ─────────────────────────────────────────────────────────────────────────────
+section('olay yakalama sırası');
+
+{
+    const content = read('src/content.js');
+    const manifest = JSON.parse(read('manifest.json'));
+
+    // ChatGPT gibi editörler Enter'ı window+capture'da yakalayıp
+    // stopImmediatePropagation çağırıyor. Document capture window capture'dan
+    // SONRA çalıştığı için dinleyicinin window'da olması şart; yoksa mesaj
+    // maskelenmeden gidiyor.
+    for (const ev of ['keydown', 'click', 'paste', 'contextmenu']) {
+        check(ev + ' dinleyicisi window üzerinde',
+            new RegExp("window\\.addEventListener\\('" + ev + "'").test(content),
+            ev + ' için window dinleyicisi yok');
+        check(ev + ' dinleyicisi document üzerinde DEĞİL',
+            !new RegExp("document\\.addEventListener\\('" + ev + "'").test(content),
+            ev + ' hâlâ document üzerinde');
+    }
+    check('dinleyiciler capture fazında',
+        (content.match(/window\.addEventListener\([^)]*,\s*true\)/g) || []).length >= 4);
+
+    // Aynı hedef ve fazda sıralama KAYIT sırasına göre. Sayfanın kendi
+    // betiğinden önce kaydolmak için document_start şart.
+    check('content script document_start ile yükleniyor',
+        manifest.content_scripts[0].run_at === 'document_start',
+        String(manifest.content_scripts[0].run_at));
+}
+
+// ─────────────────────────────────────────────────────────────────────────────
 section('panel yerleşimi');
 
 {

@@ -66,6 +66,32 @@ const PAGE_HTML = `<!DOCTYPE html><html lang="tr"><head><meta charset="utf-8">
   <button id="send" data-testid="send-button" aria-label="Gönder">Gönder</button>
 </div>
 <ul id="sent"></ul>
+
+<!-- ChatGPT gibi davranan editör: Enter'ı window+capture'da yakalayıp
+     stopImmediatePropagation ile tüketiyor. Document capture'daki bir
+     dinleyiciye sıra hiç gelmez. -->
+<div id="gwrap" style="margin-top:20px;border:1px solid #999;padding:6px;width:520px">
+  <div id="greedy" contenteditable="true" style="min-height:50px"></div>
+  <button id="gsend" data-testid="composer-submit-button" aria-label="Mesaj gönder">G</button>
+</div>
+<ul id="gsent"></ul>
+<script>
+  const greedy=document.getElementById('greedy'), gsent=document.getElementById('gsent');
+  function gDoSend(){ const t=greedy.innerText.trim(); if(!t) return;
+    const li=document.createElement('li'); li.className='gsent-item'; li.textContent=t;
+    gsent.appendChild(li); greedy.innerHTML=''; }
+  window.addEventListener('keydown', e => {
+    if (e.target!==greedy) return;
+    if (e.key==='Enter' && !e.shiftKey) {
+      e.preventDefault(); e.stopImmediatePropagation(); gDoSend();
+    }
+  }, true);
+  window.addEventListener('click', e => {
+    if (e.target.closest && e.target.closest('#gsend')) {
+      e.stopImmediatePropagation(); gDoSend();
+    }
+  }, true);
+</script>
 <script>
   // ChatGPT/Claude davranışını taklit et
   const msg = document.getElementById('msg');
@@ -658,6 +684,53 @@ function stageExtension() {
     await pop.close();
     // Popup testi profili 'dar'a çevirdi; sonraki bölümler varsayılanla çalışsın
     await setSettings({ profile: 'dengeli' });
+
+    // ── 10b) OLAYI TÜKETEN EDİTÖR (ChatGPT davranışı) ──
+    // ChatGPT Enter'ı window+capture'da yakalayıp stopImmediatePropagation
+    // çağırıyor. Dinleyiciler document'ta olduğunda sıra bize hiç gelmiyordu ve
+    // mesaj MASKELENMEDEN gidiyordu. Bu bölüm o koşulu birebir kuruyor.
+    section('olayı tüketen editör');
+
+    const gsentTexts = () => page.$$eval('#gsent .gsent-item', els => els.map(e => e.textContent));
+    const typeGreedy = async t => {
+        await dismissPanel();
+        await page.$eval('#greedy', e => { e.innerHTML = ''; });
+        await page.click('#greedy');
+        await page.keyboard.insertText(t);
+    };
+
+    await setSettings({ enabled: true, perSite: {}, profile: 'dengeli',
+                        sendMode: 'preview', pasteMode: 'preview', style: 'token' });
+
+    await typeGreedy(LEGAL);
+    await page.keyboard.press('Enter');
+    await page.waitForTimeout(900);
+    check('olayı tüketen editörde mesaj gitmedi', (await gsentTexts()).length === 0,
+        JSON.stringify(await gsentTexts()));
+    check('olayı tüketen editörde panel açıldı',
+        /gönderim kontrolü/.test(await shadowText()), (await shadowText()).slice(0, 140));
+    await clickInShadow('Maskele ve gönder');
+    await page.waitForTimeout(1000);
+    let g = await gsentTexts();
+    check('olayı tüketen editörde maskeli gitti', g.length === 1 && /\[KISI_1\]/.test(g[0] || ''),
+        JSON.stringify((g[0] || '').slice(0, 120)));
+    for (const sec of SECRETS) {
+        check('tüketen editörde sızmadı: ' + sec, !(g[0] || '').includes(sec));
+    }
+
+    // Aynı editörün gönder düğmesi de tüketiyor
+    await typeGreedy(LEGAL);
+    await dismissPanel();
+    await page.click('#gsend');
+    await page.waitForTimeout(900);
+    check('tüketen editörün düğmesinde de kesildi', (await gsentTexts()).length === 1);
+    check('düğmede panel açıldı', /gönderim kontrolü/.test(await shadowText()));
+    await clickInShadow('Maskele ve gönder');
+    await page.waitForTimeout(1000);
+    g = await gsentTexts();
+    check('düğmeyle maskeli gitti', g.length === 2 && /\[KISI_1\]/.test(g[1] || ''),
+        JSON.stringify((g[1] || '').slice(0, 120)));
+    await dismissPanel();
 
     // ── 11) SAĞ TIK KOMUTLARI ──
     // Gerçek bağlam menüsü Playwright'tan tıklanamıyor; menünün gönderdiği

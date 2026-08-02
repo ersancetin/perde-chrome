@@ -201,7 +201,14 @@
 
     // ─── 1) Yapıştırma yakalama ───────────────────────────────────────────────
 
-    document.addEventListener('paste', onPaste, true);
+    // DİKKAT: dinleyiciler DOCUMENT'ta değil WINDOW'da ve capture fazında.
+    // ChatGPT (ve benzeri editörler) Enter'ı window+capture'da yakalayıp
+    // stopImmediatePropagation çağırıyor. Document capture, window capture'dan
+    // SONRA çalıştığı için bizim dinleyiciye sıra hiç gelmiyordu: mesaj
+    // maskelenmeden gidiyordu. Ayrıca manifest'te run_at "document_start":
+    // aynı hedef ve fazda sıralama KAYIT sırasına göre olduğu için sayfanın
+    // kendi betiğinden önce kaydolmamız gerekiyor.
+    window.addEventListener('paste', onPaste, true);
 
     function onPaste(e) {
         if (!active || panelOpen) return;
@@ -279,8 +286,8 @@
     // Kendi programatik gönderimimizi tekrar yakalamamak için tek seferlik bayrak
     let sendBypass = false;
 
-    document.addEventListener('keydown', onKeyDown, true);
-    document.addEventListener('click', onClickCapture, true);
+    window.addEventListener('keydown', onKeyDown, true);
+    window.addEventListener('click', onClickCapture, true);
 
     function onKeyDown(e) {
         if (e.key !== 'Enter') return;
@@ -438,14 +445,27 @@
         return ok;
     }
 
+    // Hedefe ait gönder düğmesini bul. Yukarı doğru çıkarken her seviyede
+    // adayları toplayıp GÖRSEL OLARAK EN YAKIN olanı seçiyoruz: sayfada birden
+    // fazla yazma alanı varsa gövde seviyesinde tüm düğmeler görünür oluyor ve
+    // ilk bulunanı almak başka bir kutunun düğmesine basmak demek.
     function findSendButton(target) {
+        const tr = target.getBoundingClientRect ? target.getBoundingClientRect() : null;
         let node = target;
         for (let i = 0; i < 6 && node; i++) {
             const btns = node.querySelectorAll
                 ? node.querySelectorAll('button, [role="button"], input[type="submit"]') : [];
+            let best = null, bestDist = Infinity;
             for (const b of btns) {
-                if (!b.disabled && looksLikeSend(b) && b.offsetParent !== null) return b;
+                if (b.disabled || !looksLikeSend(b) || b.offsetParent === null) continue;
+                if (!tr) return b;
+                const br = b.getBoundingClientRect();
+                const dist = Math.hypot(
+                    (br.left + br.width / 2) - (tr.left + tr.width / 2),
+                    (br.top + br.height / 2) - (tr.top + tr.height / 2));
+                if (dist < bestDist) { bestDist = dist; best = b; }
             }
+            if (best) return best;
             node = node.parentElement;
         }
         return null;
@@ -453,7 +473,7 @@
 
     // ─── 3) Yazarken ipucu ────────────────────────────────────────────────────
 
-    document.addEventListener('input', onInput, true);
+    window.addEventListener('input', onInput, true);
 
     function onInput(e) {
         if (!active || !settings.typingHints || panelOpen) return;
@@ -524,7 +544,7 @@
     // menüsünden gelen komutta document.activeElement genelde <body> oluyordu ve
     // "bu alanı maskele" hiç çalışmıyordu. Sağ tıklanan öğeyi ayrıca saklıyoruz.
     let lastContextTarget = null;
-    document.addEventListener('contextmenu', e => { lastContextTarget = e.target; }, true);
+    window.addEventListener('contextmenu', e => { lastContextTarget = e.target; }, true);
 
     chrome.runtime.onMessage.addListener((msg, _sender, respond) => {
         if (!msg) return;
@@ -598,7 +618,7 @@
 
     // ─── Paneli kapatma davranışı ─────────────────────────────────────────────
 
-    document.addEventListener('keydown', e => {
+    window.addEventListener('keydown', e => {
         if (e.key === 'Escape' && PerdeUI.isOpen()) { hideUI(); }
     }, true);
 
